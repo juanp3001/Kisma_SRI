@@ -28,6 +28,7 @@ class DownloadFilter(models.TransientModel):
     withholding = fields.Boolean('Retenciones')
     identification = fields.Selection([('ruc','Solo RUC'),('cedula','Solo cédula'),('both','RUC y cédula del mismo titular')], default='ruc', required=True)
     portal_backend = fields.Selection(BACKENDS, default=lambda self: self._default_portal_backend(), required=True, string='Motor portal')
+    want_pdf = fields.Boolean('Incluir RIDE (PDF)', default=True)
     dashboard_ready = fields.Boolean(compute='_compute_dashboard_status')
     dashboard_message = fields.Char('Conexión SRI del Dashboard', compute='_compute_dashboard_status')
     dashboard_company = fields.Char('Empresa activa', compute='_compute_dashboard_status')
@@ -118,7 +119,7 @@ class DownloadFilter(models.TransientModel):
             raise UserError(_('La primera versión del motor portal requiere fechas y RUC.'))
         start,end = selection.period_bounds(self.date_from,self.date_to,self.date_mode)
         kinds = [k for k,checked in [('01',self.invoice),('03',self.liquidation),('04',self.credit),('05',self.debit),('07',self.withholding)] if checked]
-        job = self.env['kisma.sri.portal.job']._enqueue(company,start,end,kinds,want_pdf=True,backend=self.portal_backend)
+        job = self.env['kisma.sri.portal.job']._enqueue(company,start,end,kinds,want_pdf=self.want_pdf,backend=self.portal_backend)
         return self.env['kisma.sri.portal.job'].browse(job.id)._open()
 
     def action_queue(self):
