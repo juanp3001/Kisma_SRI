@@ -7,7 +7,7 @@ from odoo import api, fields, models, Command, _
 from odoo.exceptions import AccessError, UserError
 from odoo.osv import expression
 from .received import company_guard, lock_company
-from ..services import engine, invoice_import as parser
+from ..services import engine, invoice_import as parser, catalog_import
 
 ACCOUNT_TYPES = ('expense','expense_direct_cost','expense_depreciation','asset_current',
                  'asset_non_current','asset_fixed','asset_prepayments')
@@ -136,9 +136,17 @@ class BillReview(models.TransientModel):
         if not journals:
             raise UserError(_('Configure un diario de compras para la compañía.'))
         suggested=[]
+        alias_model=self.env['kisma.sri.product.alias']
         unit = self.env.ref('uom.product_uom_unit',raise_if_not_found=False)
         for item in parsed.lines:
             ids,hint=self._suggest_products(company,partner,item)
+            known=alias_model._suggest(company,doc.emitter,item)
+            previous=alias_model._find_exact(company,doc.emitter,item,include_archived=True)
+            if known:
+                ids=[known.id]+[i for i in ids if i!=known.id]
+                hint=_('Equivalencia confirmada: %s') % known.display_name
+            elif previous:
+                hint=_('Equivalencia anterior requiere revisión. ') + (hint or '')
             tax=self.env['account.tax'].search([
                 ('type_tax_use','=','purchase'),('amount_type','=','percent'),('active','=',True),
                 ('company_id','=',company.id),('price_include','=',False),('amount','=',float(item.rate))],limit=3)
@@ -148,8 +156,10 @@ class BillReview(models.TransientModel):
                 'index':item.index,'source_code':item.code,'source_aux':item.auxiliary,'description':item.description,
                 'quantity':float(item.quantity),'unit_price':float(item.unit_price),'discount_value':float(item.discount),
                 'net':float(item.net),'vat_code':item.vat_code,'vat_rate':float(item.rate),'vat_amount':float(item.tax),
-                'candidate_ids':[Command.set(ids)],'hint':hint or _('Sin coincidencias sugeridas'),
-                'product_id':ids[0] if len(ids)==1 else False,
+                'candidate_ids':[Command.set(ids[:5])],'hint':hint or _('Sin coincidencias sugeridas'),
+                'previous_alias_id':previous.id or False,
+                'decision':'existing' if known else 'review',
+                'product_id':known.id or (ids[0] if len(ids)==1 else False),
                 'tax_id':tax.id if item.rate and len(tax)==1 else False,
                 'uom_id':unit.id if unit else False,
             }))
@@ -246,6 +256,8 @@ class BillReview(models.TransientModel):
             if len(actual_lines)!=len(parsed.lines):
                 raise UserError(_('La localización modificó las líneas de factura. Revisión manual.'))
             tolerance=parser.CENT if parsed.rounding_notes else 0
+            alias_model=self.env['kisma.sri.product.alias']
+            alias_choices={}
             for line,item,chosen in zip(actual_lines,parsed.lines,approved):
                 row=rows[item.index]
                 if (line.sequence!=item.index*10 or line.account_id!=row.account_id or line.tax_ids!=row.tax_id
@@ -256,6 +268,12 @@ class BillReview(models.TransientModel):
                     or abs(parser.cents(line.price_subtotal)-item.net)>tolerance
                     or abs(parser.cents(line.price_total-line.price_subtotal)-item.tax)>tolerance):
                     raise UserError(_('La línea %s no coincide con la cuenta, IVA o importe revisado.') % item.index)
+                if line.product_id and row.remember_alias:
+                    ident=catalog_import.identity_key(item.code,item.auxiliary,item.description)
+                    if ident in alias_choices and alias_choices[ident]!=line.product_id.id:
+                        raise UserError(_('Una identidad de producto tiene equivalencias distintas en esta factura.'))
+                    alias_choices[ident]=line.product_id.id
+                    alias_model._remember(doc,item,line.product_id,replace=row.replace_alias)
             doc._attach_to_move(move)
             doc.sudo().write({'move_id':move.id,'match_state':'linked'})
         return {'type':'ir.actions.act_window','name':_('Factura de proveedor en borrador'),'res_model':'account.move',
@@ -285,6 +303,11 @@ class BillReviewLine(models.TransientModel):
     vat_amount=fields.Monetary('IVA valor',readonly=True)
     candidate_ids=fields.Many2many('product.product',string='Candidatos sugeridos',readonly=True)
     hint=fields.Char('Coincidencias (heurística)',readonly=True)
+    previous_alias_id=fields.Many2one('kisma.sri.product.alias','Equivalencia anterior',readonly=True,check_company=True)
+    previous_product_id=fields.Many2one('product.product',related='previous_alias_id.product_id',readonly=True,string='Producto anteriormente confirmado')
+    previous_uom_id=fields.Many2one('uom.uom',related='previous_alias_id.confirmed_uom_id',readonly=True,string='Unidad anteriormente confirmada')
+    remember_alias=fields.Boolean('Guardar equivalencia para próximas facturas',default=True)
+    replace_alias=fields.Boolean('Confirmo sustituir la equivalencia o unidad anterior')
     decision=fields.Selection([('review','Por revisar'),('existing','Usar existente'),('new','Crear producto'),('expense','Sin producto (gasto)')],required=True,default='review')
     product_id=fields.Many2one('product.product','Producto Odoo',check_company=True)
     product_unit=fields.Many2one('uom.uom',related='product_id.uom_id',readonly=True)
