@@ -1,0 +1,10 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_sri_import_document_manager,sri import archive manager,model_kisma_sri_import_document,account.group_account_manager,1,0,0,0
+access_sri_import_intake_manager,sri import intake manager,model_kisma_sri_import_intake,account.group_account_manager,1,1,1,1
+access_sri_filter_manager,sri filter manager,model_kisma_sri_import_filter,account.group_account_manager,1,1,1,1
+access_sri_job_manager,sri job manager,model_kisma_sri_import_job,account.group_account_manager,1,0,0,0
+access_sri_export_manager,sri export manager,model_kisma_sri_import_export,account.group_account_manager,1,1,1,1
+access_portal_job_manager,portal job manager,model_kisma_sri_portal_job,account.group_account_manager,1,0,0,0
+access_portal_plan_manager,portal plan manager,model_kisma_sri_portal_plan,account.group_account_manager,1,1,1,0
+access_portal_page_manager,portal page manager,model_kisma_sri_portal_page,account.group_account_manager,1,0,0,0
+access_portal_item_manager,portal item manager,model_kisma_sri_portal_item,account.group_account_manager,1,0,0,0
