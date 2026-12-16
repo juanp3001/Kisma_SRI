@@ -13,4 +13,14 @@
     <record id="rule_portal_plan_company" model="ir.rule"><field name="name">Plan portal SRI: compañías autorizadas</field><field name="model_id" ref="model_kisma_sri_portal_plan"/><field name="domain_force">[('company_id', 'in', company_ids)]</field></record>
     <record id="rule_portal_page_company" model="ir.rule"><field name="name">Páginas SRI por compañía</field><field name="model_id" ref="model_kisma_sri_portal_page"/><field name="domain_force">[('company_id','in',company_ids)]</field></record>
     <record id="rule_portal_item_company" model="ir.rule"><field name="name">Comprobantes SRI por compañía</field><field name="model_id" ref="model_kisma_sri_portal_item"/><field name="domain_force">[('company_id','in',company_ids)]</field></record>
+    <record id="rule_sri_bill_review_company" model="ir.rule">
+        <field name="name">Revisión de factura por compañía</field>
+        <field name="model_id" ref="model_kisma_sri_bill_review"/>
+        <field name="domain_force">[('company_id','in',company_ids)]</field>
+    </record>
+    <record id="rule_sri_bill_review_line_company" model="ir.rule">
+        <field name="name">Líneas de revisión por compañía</field>
+        <field name="model_id" ref="model_kisma_sri_bill_review_line"/>
+        <field name="domain_force">[('company_id','in',company_ids)]</field>
+    </record>
 </odoo>
