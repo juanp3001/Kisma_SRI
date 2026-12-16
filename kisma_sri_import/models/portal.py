@@ -12,6 +12,7 @@ from .received import company_guard, lock_company, active_action
 from ..services import engine, portal_contract, selection, ride_verify
 
 LEASE = timedelta(minutes=5)
+BACKENDS = [('manual','Agente con sesión manual'),('dashboard','Conexión Kisma Dashboard (piloto)')]
 KINDS = [('01','Facturas'),('03','Liquidaciones'),('04','Notas de crédito'),('05','Notas de débito'),('07','Retenciones')]
 
 class PortalJob(models.Model):
@@ -24,6 +25,7 @@ class PortalJob(models.Model):
     company_id = fields.Many2one('res.company', required=True, readonly=True, index=True)
     requested_by = fields.Many2one('res.users', readonly=True)
     origin = fields.Selection([('manual','Manual'),('cron','Programada')], default='manual', required=True, readonly=True)
+    backend = fields.Selection(BACKENDS, default='manual', required=True, readonly=True, index=True)
     plan_id = fields.Many2one('kisma.sri.portal.plan',readonly=True,check_company=True,ondelete='restrict')
     date_from = fields.Date(required=True, readonly=True)
     date_to = fields.Date(required=True, readonly=True)
@@ -65,8 +67,12 @@ class PortalJob(models.Model):
             job.page_count=len({(p.window_no,p.page_no) for p in job.page_ids if p.state=='done' and p.page_no>0})
 
     @api.model
-    def _enqueue(self, company, start, end, kinds, origin='manual', want_pdf=True, plan=None):
+    def _enqueue(self, company, start, end, kinds, origin='manual', want_pdf=True, plan=None, backend='manual'):
         lock_company(self.env, company)
+        if backend not in dict(BACKENDS):
+            raise UserError(_('Motor de descarga incompatible.'))
+        if backend == 'dashboard' and not self._dashboard_ready(company):
+            raise UserError(_('Configure y valide la conexión SRI del Dashboard en esta empresa y use una base no neutralizada.'))
         if self.sudo().search_count([('company_id','=',company.id),('state','in',['queued','running','paused'])], limit=1):
             raise UserError(_('Ya hay un lote portal pendiente. Reanúdelo o ciérrelo antes de crear otro.'))
         try:
@@ -77,8 +83,18 @@ class PortalJob(models.Model):
         if plan and (origin!='cron' or plan.company_id!=company):
             raise UserError(_('Plan de descarga incompatible.'))
         return self.sudo().create({'name': '%s — %s' % (start,end), 'company_id':company.id,
-            'requested_by': self.env.uid, 'origin':origin, 'plan_id':plan.id if plan else False, 'date_from':start,'date_to':end,
+            'requested_by': self.env.uid, 'origin':origin, 'backend':backend, 'plan_id':plan.id if plan else False, 'date_from':start,'date_to':end,
             'kinds':','.join(kinds),'recipient':recipient,'want_pdf':want_pdf})
+
+    @api.model
+    def _dashboard_ready(self, company):
+        cfg = self.env['ir.config_parameter'].sudo()
+        if str(cfg.get_param('database.is_neutralized', '')).lower() in ('true','1','yes'):
+            return False
+        if not self.env['ir.module.module'].sudo().search_count([('name','=','kisma_business_dashboard'),('state','=','installed')],limit=1):
+            return False
+        return bool(cfg.get_param('kisma.sri.credential.%s' % company.id, '')) and not bool(
+            cfg.get_param('kisma.sri.credential_pending.%s' % company.id, ''))
 
     def _scope(self):
         self.ensure_one()
@@ -111,6 +127,15 @@ class PortalJob(models.Model):
             if self.sudo().search_count([('company_id','=',company.id),('state','in',['queued','running']),('id','!=',self.id)],limit=1):
                 raise UserError(_('Otro lote está activo.'))
             self.sudo().write({'state':'queued','message':_('Reanudación; se reutilizan archivos existentes.')})
+        return self._open()
+
+    def action_use_manual(self):
+        company = self._scope()
+        lock_company(self.env, company)
+        self.invalidate_recordset(['state','backend'])
+        if self.state != 'paused' or self.backend != 'dashboard':
+            raise UserError(_('Pause primero el lote Dashboard.'))
+        self.sudo().write({'backend':'manual','message':_('Motor manual seleccionado. Reanude y abra el agente visible.')})
         return self._open()
 
     def action_close_partial(self):
@@ -154,6 +179,13 @@ class PortalJob(models.Model):
 
     @api.model
     def agent_claim(self, protocol=1):
+        # Public RPC never takes a job assigned to the server-local credential bridge.
+        return self._claim(protocol, 'manual')
+
+    @api.model
+    def _claim(self, protocol, backend):
+        if backend not in dict(BACKENDS):
+            raise UserError(_('Motor de descarga incompatible.'))
         if type(protocol) is not int or protocol!=2:
             raise UserError(_('Actualice el agente a la versión 0.6.'))
         company = company_guard(self.env)
@@ -166,8 +198,11 @@ class PortalJob(models.Model):
         expired.write({'state':'paused','lease_hash':False,'lease_until':False,'worker_id':False,'message':_('Agente desconectado; reanude manualmente.')})
         if model.search_count([('company_id','=',company.id),('state','=','running')],limit=1):
             return {}
-        job = model.search([('company_id','=',company.id),('state','=','queued')],order='id',limit=1)
+        job = model.search([('company_id','=',company.id),('state','=','queued'),('backend','=',backend)],order='id',limit=1)
         if not job:
+            return {}
+        if backend == 'dashboard' and not self._dashboard_ready(company):
+            job.write({'state':'paused','message':_('Conexión Dashboard no disponible; revise la configuración.')})
             return {}
         if job.recipient != (company.vat or '').strip():
             job.write({'state':'paused','message':_('Identificación modificada; revise la compañía.')})
@@ -424,6 +459,7 @@ class PortalPlan(models.Model):
     name = fields.Char(required=True,default='Descarga diaria SRI')
     company_id = fields.Many2one('res.company',required=True,default=lambda self:self.env.company)
     enabled = fields.Boolean('Activar programación',default=False)
+    backend = fields.Selection(BACKENDS, default='manual', required=True)
     last_day = fields.Date('Último lote encolado',readonly=True)
     covered_until = fields.Date('Cobertura confirmada hasta',readonly=True)
     baseline = fields.Date('Inicio pendiente de confirmar',readonly=True)
@@ -460,7 +496,7 @@ class PortalPlan(models.Model):
             try:
                 with self.env.cr.savepoint():
                     start,end=portal_contract.scheduled_window(today,plan.days,plan.covered_until,plan.baseline)
-                    jobs._enqueue(company,start,end,[k for k,_ in KINDS],origin='cron',want_pdf=plan.want_pdf,plan=plan)
+                    jobs._enqueue(company,start,end,[k for k,_ in KINDS],origin='cron',want_pdf=plan.want_pdf,plan=plan,backend=plan.backend)
                     vals={'last_day':today}
                     if not plan.covered_until and not plan.baseline:
                         vals['baseline']=start
