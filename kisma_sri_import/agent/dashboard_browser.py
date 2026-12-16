@@ -88,31 +88,42 @@ def login(page, vat, password):
 
 
 def run_browser(job, password, rpc):
-    from playwright.sync_api import sync_playwright
-    engine = os.environ.get('KISMA_SRI_BROWSER','firefox').strip().lower()
-    if engine not in ('firefox','chromium'):
-        raise Pause('portal')
-    with sync_playwright() as api:
-        browser = getattr(api, engine).launch(headless=True, timeout=15000)
-        try:
-            context = browser.new_context(accept_downloads=True, service_workers='block')
+    stage = 'browser_start'
+    try:
+        from playwright.sync_api import sync_playwright
+        engine = os.environ.get('KISMA_SRI_BROWSER','firefox').strip().lower()
+        if engine not in ('firefox','chromium'):
+            raise Pause('browser_start')
+        rpc.job(job,'agent_stage','browser_start')
+        with sync_playwright() as api:
+            browser = getattr(api, engine).launch(headless=True, timeout=15000)
             try:
-                # Same conservative network policy as the Dashboard. A challenge
-                # requiring other origins is handled with the visible manual agent.
-                context.route('**/*', lambda route: route.continue_() if trusted(route.request.url) else route.abort())
-                page = context.new_page()
-                page.set_default_timeout(12000)
-                rpc.job(job,'agent_heartbeat')
-                login(page, job['recipient'], password)
-                rpc.job(job,'agent_heartbeat')
-                # Normal navigation in the same browser; no copied/replayed cookies
-                # or JSF ViewState. A required menu hand-off may need manual mode.
-                page.goto(PORTAL_URL, wait_until='domcontentloaded', timeout=20000)
-                check_context(page)
-                for i in range(job['checkpoint'], len(job['windows'])):
-                    collect(page, rpc, job, job['windows'][i], i)
-                    rpc.job(job,'agent_checkpoint',i+1)
+                context = browser.new_context(accept_downloads=True, service_workers='block')
+                try:
+                    # Never send credentials outside the official HTTPS origin.
+                    context.route('**/*', lambda route: route.continue_() if trusted(route.request.url) else route.abort())
+                    page = context.new_page()
+                    page.set_default_timeout(12000)
+                    stage = 'login'
+                    rpc.job(job,'agent_stage',stage)
+                    login(page, job['recipient'], password)
+                    password = None
+                    stage = 'received'
+                    rpc.job(job,'agent_stage',stage)
+                    page.goto(PORTAL_URL, wait_until='domcontentloaded', timeout=20000)
+                    check_context(page)
+                    for i in range(job['checkpoint'], len(job['windows'])):
+                        stage = 'query'
+                        rpc.job(job,'agent_stage',stage)
+                        collect(page, rpc, job, job['windows'][i], i)
+                        rpc.job(job,'agent_checkpoint',i+1)
+                finally:
+                    context.close()
             finally:
-                context.close()
-        finally:
-            browser.close()
+                browser.close()
+    except Pause as exc:
+        if exc.code in ('session','portal') and stage in ('browser_start','login','received','query'):
+            raise Pause(stage) from None
+        raise
+    except Exception:
+        raise Pause(stage) from None
