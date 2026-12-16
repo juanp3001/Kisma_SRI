@@ -1,0 +1,168 @@
+<odoo>
+    <record id="view_sri_catalog_review" model="ir.ui.view">
+        <field name="name">kisma.sri.catalog.review.form</field>
+        <field name="model">kisma.sri.catalog.review</field>
+        <field name="arch" type="xml">
+            <form string="Preparar productos SRI" create="0" delete="0">
+                <header>
+                    <button name="action_apply_catalog" type="object" string="Guardar productos y equivalencias" class="oe_highlight" icon="fa-check" invisible="state == 'done' or not confirm_review" confirm="¿Crear solo los productos marcados como nuevos y guardar las equivalencias seleccionadas? No se creará factura ni se registrarán existencias."/>
+                    <button name="action_open_products" type="object" string="Ver productos preparados" class="oe_highlight" icon="fa-cubes" invisible="state != 'done'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <field name="company_id" invisible="1"/>
+                    <field name="currency_id" invisible="1"/>
+                    <field name="support_stock" invisible="1"/>
+                    <div class="kisma_sri_ui">
+                        <div class="ks-hero">
+                            <div class="ks-hero-icon"><i class="fa fa-cubes" aria-hidden="true"/></div>
+                            <div class="ks-hero-copy"><h1>Preparar productos</h1><p>Organiza el catálogo de compras antes de importar la factura.</p></div>
+                            <span class="ks-pill">Kismasoft</span>
+                        </div>
+                        <div class="ks-panel" invisible="state != 'done'">
+                            <div class="ks-heading"><i class="fa fa-check-circle-o" aria-hidden="true"/><h2>Productos preparados correctamente</h2></div>
+                            <div class="ks-kpis">
+                                <div class="ks-kpi ks-green"><span class="ks-kpi-label">Nuevos productos</span><field name="created_count" nolabel="1"/></div>
+                                <div class="ks-kpi ks-blue"><span class="ks-kpi-label">Existentes vinculados</span><field name="reused_count" nolabel="1"/></div>
+                                <div class="ks-kpi ks-amber"><span class="ks-kpi-label">Líneas omitidas</span><field name="skipped_count" nolabel="1"/></div>
+                            </div>
+                            <field name="result_ids" widget="many2many_tags" options="{'no_create':True}" readonly="1"/>
+                            <div class="ks-actions mt-3"><button name="action_open_products" type="object" string="Abrir catálogo de productos" class="btn btn-primary ks-primary" icon="fa-external-link"/></div>
+                            <p class="ks-help mt-2">La factura permanece en la bandeja. La importación contable podrá recuperar las equivalencias que confirmaste.</p>
+                        </div>
+                        <div invisible="state == 'done'">
+                            <div class="ks-panel">
+                                <div class="ks-heading"><i class="fa fa-file-text-o" aria-hidden="true"/><h2>Documento de origen</h2></div>
+                                <group>
+                                    <group><field name="document_id" options="{'no_open':True}"/><field name="supplier_name"/><field name="supplier_vat"/></group>
+                                    <group><field name="source_currency"/><field name="company_id"/><field name="currency_id" string="Moneda del catálogo"/></group>
+                                </group>
+                            </div>
+                            <div class="ks-panel">
+                                <div class="ks-heading"><i class="fa fa-sliders" aria-hidden="true"/><h2>Configuración para varios productos</h2></div>
+                                <div class="ks-actions mb-3">
+                                    <button name="action_mark_new" type="object" icon="fa-plus-circle" string="Marcar sin coincidencias como nuevos" class="btn btn-secondary ks-secondary"/>
+                                </div>
+                                <group>
+                                    <field name="batch_type"/>
+                                    <field name="batch_category_id" options="{'no_create':True}"/>
+                                    <field name="batch_uom_id" options="{'no_create':True}"/>
+                                </group>
+                                <div class="ks-actions"><button name="action_apply_defaults" type="object" icon="fa-check" string="Aplicar solo a los marcados como nuevos" class="btn btn-secondary ks-secondary"/></div>
+                                <p class="ks-help mt-2">La creación aún no se ejecuta. Puedes corregir cualquier producto individualmente.</p>
+                            </div>
+                            <div class="ks-panel">
+                                <div class="ks-heading"><i class="fa fa-list-alt" aria-hidden="true"/><h2>Revisión del catálogo</h2></div>
+                                <div class="ks-guidance mb-3"><i class="fa fa-info-circle" aria-hidden="true"/><span>Abre el detalle de cada línea para configurar nombre, referencia interna, código de barras, categoría, unidad, costo e impuestos. Las equivalencias confirmadas se sugieren en próximas facturas.</span></div>
+                                <field name="line_ids" nolabel="1" readonly="state == 'done'">
+                                    <list editable="bottom" create="0" delete="0" open_form_view="1">
+                                        <field name="company_id" column_invisible="1"/>
+                                        <field name="index"/>
+                                        <field name="source_code"/>
+                                        <field name="description" width="220px"/>
+                                        <field name="quantity" optional="hide"/>
+                                        <field name="unit_price" optional="hide"/>
+                                        <field name="hint" width="220px"/>
+                                        <field name="decision" decoration-warning="decision == 'review'" decoration-success="decision == 'existing'" decoration-info="decision == 'new'" decoration-muted="decision == 'skip'"/>
+                                        <field name="product_id" domain="[('purchase_ok','=',True),('active','=',True),('company_id','in',[False,company_id])]" readonly="decision != 'existing'" options="{'no_create':True,'no_open':True}"/>
+                                        <field name="new_name" optional="show" readonly="decision != 'new'"/>
+                                        <field name="new_code" optional="hide" readonly="decision != 'new'"/>
+                                        <field name="new_type" optional="hide" readonly="decision != 'new'"/>
+                                        <field name="category_id" optional="hide" readonly="decision != 'new'" options="{'no_create':True}"/>
+                                        <field name="remember_alias" optional="hide" readonly="decision in ['review','skip']"/>
+                                    </list>
+                                    <form string="Configurar producto" create="0" delete="0">
+                                        <field name="company_id" invisible="1"/>
+                                        <field name="currency_id" invisible="1"/>
+                                        <field name="support_stock" invisible="1"/>
+                                        <field name="cost_available" invisible="1"/>
+                                        <group string="Datos originales del XML">
+                                            <group><field name="index"/><field name="source_code"/><field name="source_aux"/><field name="description"/></group>
+                                            <group><field name="quantity"/><field name="unit_price"/><field name="tax_hint"/><field name="cost_hint" invisible="not cost_available"/></group>
+                                        </group>
+                                        <group string="Coincidencias y decisión">
+                                            <field name="candidate_ids" widget="many2many_tags" options="{'no_create':True}"/>
+                                            <field name="hint"/>
+                                            <field name="previous_alias_id" invisible="not previous_alias_id" options="{'no_open':True}"/>
+                                            <field name="previous_product_id" invisible="not previous_alias_id" options="{'no_open':True}"/>
+                                            <field name="previous_uom_id" invisible="not previous_alias_id"/>
+                                            <field name="decision"/>
+                                            <field name="product_id" domain="[('purchase_ok','=',True),('active','=',True),('company_id','in',[False,company_id])]" invisible="decision != 'existing'" options="{'no_create':True,'no_open':True}"/>
+                                            <field name="product_unit" invisible="decision != 'existing'"/>
+                                        </group>
+                                        <group string="Identificación del nuevo producto" invisible="decision != 'new'">
+                                            <group><field name="new_name"/><field name="new_code"/><field name="barcode"/></group>
+                                            <group><field name="new_type"/><field name="category_id" options="{'no_create':True}"/><field name="uom_id" options="{'no_create':True}"/></group>
+                                            <div class="alert alert-warning" role="alert" colspan="2" invisible="support_stock or new_type != 'stock'">Se necesita Inventario para crear un bien con seguimiento.</div>
+                                        </group>
+                                        <group string="Compras y ventas" invisible="decision != 'new'">
+                                            <group>
+                                                <field name="purchase_tax_id" domain="[('type_tax_use','=','purchase'),('company_id','=',company_id),('active','=',True)]" options="{'no_create':True}"/>
+                                                <field name="set_cost"/>
+                                                <field name="cost" invisible="not set_cost"/>
+                                                <div class="text-muted" colspan="2">El costo del XML es referencial y solo se guarda si activas la opción. No altera el costo de un producto existente.</div>
+                                            </group>
+                                            <group>
+                                                <field name="sale_ok"/>
+                                                <field name="sale_price" invisible="not sale_ok"/>
+                                                <field name="sale_tax_id" domain="[('type_tax_use','=','sale'),('company_id','=',company_id),('active','=',True)]" invisible="not sale_ok" options="{'no_create':True}"/>
+                                            </group>
+                                        </group>
+                                        <group string="Memoria de equivalencias" invisible="decision in ['review','skip']">
+                                            <field name="remember_alias"/>
+                                            <field name="replace_alias" invisible="not remember_alias or not previous_alias_id"/>
+                                        </group>
+                                    </form>
+                                </field>
+                            </div>
+                            <div class="ks-panel">
+                                <div class="ks-heading"><i class="fa fa-shield" aria-hidden="true"/><h2>Confirmar productos</h2></div>
+                                <div class="ks-guidance"><i class="fa fa-info-circle" aria-hidden="true"/><span>Se comprueban nombres, referencias y códigos de barras duplicados. El proceso no crea facturas, recepciones ni cantidades de inventario. Los impuestos no seleccionados quedan sin configurar.</span></div>
+                                <div class="d-flex gap-2 mt-3 align-items-start"><field name="confirm_review" nolabel="1"/><label for="confirm_review"/></div>
+                                <div class="ks-actions mt-3"><button name="action_apply_catalog" type="object" string="Guardar productos y equivalencias" class="btn btn-primary ks-primary" icon="fa-check" invisible="not confirm_review" confirm="¿Confirmar creación y vinculaciones seleccionadas?"/></div>
+                            </div>
+                        </div>
+                    </div>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="view_sri_product_alias_list" model="ir.ui.view">
+        <field name="name">kisma.sri.product.alias.list</field>
+        <field name="model">kisma.sri.product.alias</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <header><button name="action_archive_alias" type="object" string="Desactivar sugerencia" confirm="¿Desactivar las equivalencias seleccionadas?"/></header>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="supplier_vat"/>
+                <field name="source_code"/>
+                <field name="source_aux" optional="hide"/>
+                <field name="description"/>
+                <field name="product_id"/>
+                <field name="confirmed_uom_id"/>
+                <field name="confirmed_at"/>
+                <field name="confirmed_by" optional="hide"/>
+                <field name="active" optional="show"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_sri_product_alias_search" model="ir.ui.view">
+        <field name="name">kisma.sri.product.alias.search</field><field name="model">kisma.sri.product.alias</field>
+        <field name="arch" type="xml"><search>
+            <field name="supplier_vat"/><field name="source_code"/><field name="description"/><field name="product_id"/>
+            <filter name="inactive" string="Desactivadas" domain="[('active','=',False)]" context="{'active_test':False}"/>
+            <group expand="0" string="Agrupar"><filter name="by_supplier" string="Proveedor" context="{'group_by':'supplier_vat'}"/><filter name="by_product" string="Producto" context="{'group_by':'product_id'}"/></group>
+        </search></field>
+    </record>
+    <record id="view_sri_product_alias_form" model="ir.ui.view">
+        <field name="name">kisma.sri.product.alias.form</field><field name="model">kisma.sri.product.alias</field>
+        <field name="arch" type="xml"><form create="0" edit="0" delete="0"><header><button name="action_archive_alias" type="object" string="Desactivar sugerencia" invisible="not active" confirm="¿Desactivar esta equivalencia?"/></header><sheet>
+            <group><group><field name="company_id"/><field name="supplier_vat"/><field name="source_code"/><field name="source_aux"/><field name="description"/></group>
+            <group><field name="product_id"/><field name="confirmed_uom_id"/><field name="document_id"/><field name="confirmed_by"/><field name="confirmed_at"/><field name="active"/></group></group>
+        </sheet></form></field>
+    </record>
+    <record id="action_sri_product_alias" model="ir.actions.act_window">
+        <field name="name">Equivalencias de productos SRI</field><field name="res_model">kisma.sri.product.alias</field><field name="view_mode">list,form</field><field name="search_view_id" ref="view_sri_product_alias_search"/>
+    </record>
+    <menuitem id="menu_sri_product_alias" name="Equivalencias de productos SRI" parent="account.menu_finance_payables" action="action_sri_product_alias" groups="account.group_account_manager" sequence="40"/>
+</odoo>
