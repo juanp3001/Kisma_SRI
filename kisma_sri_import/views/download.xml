@@ -114,6 +114,10 @@
                                 <div class="ks-field" invisible="mode != 'dates' or identification != 'ruc'">
                                     <label for="portal_backend"/>
                                     <field name="portal_backend"/>
+                                    <div class="d-flex align-items-center gap-2 mt-1">
+                                        <field name="want_pdf" nolabel="1"/>
+                                        <label for="want_pdf"/>
+                                    </div>
                                 </div>
                                 <div class="ks-field mt-2" invisible="mode != 'dates' or identification != 'ruc'">
                                     <field name="dashboard_ready" invisible="1"/>
@@ -139,7 +143,7 @@
                                 </div>
                                 <div class="ks-actions">
                                     <button name="action_portal_queue" type="object" icon="fa-download" string="Descargar XML y RIDE" class="btn btn-primary ks-primary"/>
-                                    <span class="ks-help">Crea un lote para el motor seleccionado.</span>
+                                    <span class="ks-help">Crea el lote e inicia su procesamiento mediante el motor seleccionado.</span>
                                 </div>
                                 <div class="ks-guidance" invisible="portal_backend != 'manual'">
                                     <i class="fa fa-info-circle" aria-hidden="true"/>
@@ -147,7 +151,7 @@
                                 </div>
                                 <div class="ks-guidance" invisible="portal_backend != 'dashboard'">
                                     <i class="fa fa-info-circle" aria-hidden="true"/>
-                                    <span>Usa la credencial existente del Dashboard. Requiere el agente local activo en el servidor; no reutiliza cookies de una sesión anterior.</span>
+                                    <span>Usa la credencial existente del Dashboard. Odoo iniciará el navegador en segundo plano mediante la tarea programada.</span>
                                 </div>
                             </div>
                             <div class="ks-guidance" invisible="mode == 'dates' and identification == 'ruc'">
