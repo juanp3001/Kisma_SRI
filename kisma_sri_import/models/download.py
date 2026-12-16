@@ -27,7 +27,34 @@ class DownloadFilter(models.TransientModel):
     debit = fields.Boolean('Notas de débito')
     withholding = fields.Boolean('Retenciones')
     identification = fields.Selection([('ruc','Solo RUC'),('cedula','Solo cédula'),('both','RUC y cédula del mismo titular')], default='ruc', required=True)
-    portal_backend = fields.Selection(BACKENDS, default='manual', required=True, string='Motor portal')
+    portal_backend = fields.Selection(BACKENDS, default=lambda self: self._default_portal_backend(), required=True, string='Motor portal')
+    dashboard_ready = fields.Boolean(compute='_compute_dashboard_status')
+    dashboard_message = fields.Char('Conexión SRI del Dashboard', compute='_compute_dashboard_status')
+    dashboard_company = fields.Char('Empresa activa', compute='_compute_dashboard_status')
+
+    @api.model
+    def _default_portal_backend(self):
+        company = company_guard(self.env)
+        return 'dashboard' if self.env['kisma.sri.portal.job']._dashboard_ready(company) else 'manual'
+
+    @api.depends_context('company', 'uid')
+    def _compute_dashboard_status(self):
+        company = company_guard(self.env)
+        state, message = self.env['kisma.sri.portal.job']._dashboard_status(company)
+        for wizard in self:
+            wizard.dashboard_ready = state == 'ready'
+            wizard.dashboard_message = message
+            wizard.dashboard_company = company.display_name
+
+    def action_detect_dashboard(self):
+        self.ensure_one()
+        self.check_access('write')
+        company = company_guard(self.env)
+        if self.env['kisma.sri.portal.job']._dashboard_ready(company):
+            self.write({'portal_backend': 'dashboard'})
+        self.invalidate_recordset(['dashboard_ready', 'dashboard_message', 'dashboard_company'])
+        return {'type': 'ir.actions.act_window', 'name': _('Descargas SRI'),
+                'res_model': self._name, 'res_id': self.id, 'view_mode': 'form', 'target': 'current'}
     confirm_holder = fields.Boolean('Confirmo que ambas identificaciones corresponden al mismo titular')
     output = fields.Selection([('xml','XML'),('xml_index','XML y reporte local TXT')], default='xml_index', required=True)
 
