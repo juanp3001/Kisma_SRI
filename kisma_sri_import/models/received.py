@@ -141,6 +141,14 @@ class Received(models.Model):
             self.sudo().write({'match_state':'review' if candidates or self.move_id else 'pending'})
             return
         target = candidates
+        self._attach_to_move(target)
+        self.sudo().write({'move_id':target.id,'match_state':'linked'})
+
+    def _attach_to_move(self, target):
+        self.ensure_one()
+        company = self._scope()
+        if len(target) != 1 or target.company_id != company:
+            raise AccessError(_('Documento contable incompatible.'))
         target.check_access('write')
         attach = self.env['ir.attachment']
         for suffix, field, mime in [('xml','xml_data','application/xml'),('pdf','ride_data','application/pdf')]:
@@ -161,7 +169,12 @@ class Received(models.Model):
             if not attach.search_count([('res_model','=','account.move'),('res_id','=',target.id),('checksum','=',digest),('res_field','=',False)],limit=1):
                 attach.create({'name':name,'res_model':'account.move','res_id':target.id,'type':'binary',
                                'datas':payload,'mimetype':mime,'company_id':company.id,'public':False})
-        self.sudo().write({'move_id':target.id,'match_state':'linked'})
+
+
+    def action_review_bill(self):
+        self.ensure_one()
+        self._scope()
+        return self.env['kisma.sri.bill.review']._prepare_review(self)
 
     def action_match_portal(self):
         company = self._scope()
