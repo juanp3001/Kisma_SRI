@@ -1,0 +1,16 @@
+<odoo>
+    <record id="rule_received_company" model="ir.rule">
+        <field name="name">SRI recibidos: compañías autorizadas</field>
+        <field name="model_id" ref="model_kisma_sri_import_document"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_job_company" model="ir.rule">
+        <field name="name">Lotes SRI: compañías autorizadas</field>
+        <field name="model_id" ref="model_kisma_sri_import_job"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_portal_job_company" model="ir.rule"><field name="name">Portal SRI: compañías autorizadas</field><field name="model_id" ref="model_kisma_sri_portal_job"/><field name="domain_force">[('company_id', 'in', company_ids)]</field></record>
+    <record id="rule_portal_plan_company" model="ir.rule"><field name="name">Plan portal SRI: compañías autorizadas</field><field name="model_id" ref="model_kisma_sri_portal_plan"/><field name="domain_force">[('company_id', 'in', company_ids)]</field></record>
+    <record id="rule_portal_page_company" model="ir.rule"><field name="name">Páginas SRI por compañía</field><field name="model_id" ref="model_kisma_sri_portal_page"/><field name="domain_force">[('company_id','in',company_ids)]</field></record>
+    <record id="rule_portal_item_company" model="ir.rule"><field name="name">Comprobantes SRI por compañía</field><field name="model_id" ref="model_kisma_sri_portal_item"/><field name="domain_force">[('company_id','in',company_ids)]</field></record>
+</odoo>
