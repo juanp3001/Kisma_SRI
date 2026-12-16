@@ -23,7 +23,7 @@
                                 <div class="d-flex align-items-center gap-1"><field name="withholding" nolabel="1"/><label for="withholding"/></div>
                             </div>
                         </div>
-                        <group col="2"><group><field name="identification"/></group><group><field name="output"/></group></group>
+                        <group col="2"><group><field name="identification"/><field name="portal_backend" invisible="mode != 'dates' or identification != 'ruc'"/></group><group><field name="output"/></group></group>
                         <group invisible="identification == 'ruc'"><field name="confirm_holder" required="identification != 'ruc'"/></group>
                     </div>
                     <div class="d-flex flex-wrap gap-2 mt-3">
