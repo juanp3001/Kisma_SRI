@@ -171,6 +171,11 @@ class Received(models.Model):
                                'datas':payload,'mimetype':mime,'company_id':company.id,'public':False})
 
 
+    def action_prepare_catalog(self):
+        self.ensure_one()
+        self._scope()
+        return self.env['kisma.sri.catalog.review']._prepare_catalog(self)
+
     def action_review_bill(self):
         self.ensure_one()
         self._scope()
