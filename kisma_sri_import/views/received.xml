@@ -31,6 +31,7 @@
             <form create="0" edit="0" delete="0">
                 <header>
                     <button name="action_fetch" type="object" string="Recuperar XML" class="oe_highlight" invisible="state == 'done'"/>
+                    <button name="action_review_bill" type="object" string="Revisar e importar factura" icon="fa-magic" class="oe_highlight" invisible="kind != '01' or state != 'done' or move_id"/>
                     <button name="action_find_bills" type="object" string="Buscar factura relacionada" invisible="kind not in ['01','04']"/>
                     <button name="action_match_portal" type="object" string="Vincular documento" invisible="state != 'done'"/>
                     <field name="state" widget="statusbar" statusbar_visible="pending,done,error"/>
@@ -154,6 +155,8 @@
                 <filter name="kind_credit" string="Notas de crédito" domain="[('kind','=','04')]"/>
                 <filter name="kind_debit" string="Notas de débito" domain="[('kind','=','05')]"/>
                 <filter name="kind_withholding" string="Retenciones" domain="[('kind','=','07')]"/>
+                <separator/>
+                <filter name="ready_to_import" string="Facturas listas para revisar" domain="[('kind','=','01'),('state','=','done'),('move_id','=',False)]"/>
                 <separator/>
                 <group expand="0" string="Agrupar">
                     <filter name="by_kind" string="Tipo" context="{'group_by':'kind'}"/>
