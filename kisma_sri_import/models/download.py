@@ -31,6 +31,22 @@ class DownloadFilter(models.TransientModel):
     confirm_holder = fields.Boolean('Confirmo que ambas identificaciones corresponden al mismo titular')
     output = fields.Selection([('xml','XML'),('xml_index','XML y reporte local TXT')], default='xml_index', required=True)
 
+    def _set_types(self, selected):
+        self.ensure_one()
+        self.check_access('write')
+        company_guard(self.env)
+        if self.mode != 'dates':
+            raise UserError(_('Seleccione el modo por fechas.'))
+        self.write({name: selected for name in ('invoice', 'liquidation', 'credit', 'debit', 'withholding')})
+        return {'type': 'ir.actions.act_window', 'name': _('Descargas SRI'),
+                'res_model': self._name, 'res_id': self.id, 'view_mode': 'form', 'target': 'current'}
+
+    def action_select_all(self):
+        return self._set_types(True)
+
+    def action_clear_types(self):
+        return self._set_types(False)
+
     def _criteria(self):
         self.ensure_one()
         self.check_access('read')
