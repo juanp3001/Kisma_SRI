@@ -10,3 +10,6 @@ access_portal_page_manager,portal page manager,model_kisma_sri_portal_page,accou
 access_portal_item_manager,portal item manager,model_kisma_sri_portal_item,account.group_account_manager,1,0,0,0
 access_bill_review_manager,sri bill review manager,model_kisma_sri_bill_review,account.group_account_manager,1,1,1,1
 access_bill_review_line_manager,sri bill review line manager,model_kisma_sri_bill_review_line,account.group_account_manager,1,1,1,1
+access_sri_product_alias_manager,sri product alias manager,model_kisma_sri_product_alias,account.group_account_manager,1,0,0,0
+access_sri_catalog_review_manager,sri catalog review manager,model_kisma_sri_catalog_review,account.group_account_manager,1,1,1,1
+access_sri_catalog_line_manager,sri catalog line manager,model_kisma_sri_catalog_line,account.group_account_manager,1,1,1,1
