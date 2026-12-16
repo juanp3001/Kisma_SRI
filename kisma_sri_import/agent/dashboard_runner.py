@@ -12,7 +12,7 @@ METHODS = frozenset(('agent_heartbeat','agent_page','agent_status','agent_attemp
 
 
 def neutralized(env):
-    return str(env['ir.config_parameter'].sudo().get_param('database.is_neutralized','')).lower() in ('true','1','yes')
+    return str(env['ir.config_parameter'].sudo().get_param('database.is_neutralized','')).strip().lower() in ('true','1','yes')
 
 
 class LocalRPC:
@@ -79,9 +79,12 @@ def run(env):
                         if neutralized(local) or not local[MODEL]._dashboard_ready(local.company):
                             raise Pause('session')
                         cfg = local['ir.config_parameter'].sudo()
-                        adapter = importlib.import_module('odoo.addons.kisma_business_dashboard.models.sri_credentials')
-                        password = adapter.unseal(cfg.get_param('kisma.sri.credential.%s' % cid,''),
-                                                  cr.dbname,cid,job['recipient'])
+                        try:
+                            adapter = importlib.import_module('odoo.addons.kisma_business_dashboard.models.sri_credentials')
+                            password = adapter.unseal(cfg.get_param('kisma.sri.credential.%s' % cid,''),
+                                                      cr.dbname,cid,job['recipient'])
+                        except Exception:
+                            raise Pause('credential') from None
                         cr.commit()
                     outcome = 'portal'
                     # Separate shell process: do not inherit Playwright debugging.
@@ -90,7 +93,7 @@ def run(env):
                     run_browser(job,password,rpc)
                     outcome = 'done'
                 except Pause as err:
-                    outcome = err.code if err.code in ('session','portal','file','stop') else 'portal'
+                    outcome = err.code if err.code in ('session','portal','file','stop','credential') else 'portal'
                 except KeyboardInterrupt:
                     outcome = 'stop'
                 except Exception:
