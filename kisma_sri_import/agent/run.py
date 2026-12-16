@@ -209,7 +209,7 @@ def process_row(page, row, rpc, job, key, status):
             rpc.job(job,'agent_attempt',key,fmt)
             raw=download(page,row,'lnkXml' if fmt=='xml' else 'lnkPdf',
                          2*1024*1024 if fmt=='xml' else MAX_PDF)
-            if fmt=='pdf':
+            if fmt=='pdf' and getattr(rpc,'server_verifies_pdf',False) is not True:
                 verify_key(raw,key)
             payload=base64.b64encode(raw).decode('ascii')
             status=rpc.job(job,'agent_store',key,payload if fmt=='xml' else '',payload if fmt=='pdf' else '')
