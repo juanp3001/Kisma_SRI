@@ -1,30 +1,261 @@
 <odoo>
     <record id="view_portal_job_list" model="ir.ui.view">
-        <field name="name">kisma.sri.portal.job.list</field><field name="model">kisma.sri.portal.job</field>
-        <field name="arch" type="xml"><list create="0" edit="0" delete="0"><field name="name"/><field name="company_id"/><field name="origin"/><field name="backend"/><field name="state"/><field name="windows_done"/><field name="discovered_count"/><field name="document_count"/><field name="missing_count"/><field name="ride_count"/><field name="linked_count"/><field name="message"/></list></field>
+        <field name="name">kisma.sri.portal.job.list</field>
+        <field name="model">kisma.sri.portal.job</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="name" string="Período"/>
+                <field name="company_id" optional="hide"/>
+                <field name="origin" widget="badge"/>
+                <field name="backend" optional="show"/>
+                <field name="state" widget="badge" decoration-info="state == 'running'" decoration-warning="state == 'paused'" decoration-muted="state in ['queued','finished']"/>
+                <field name="discovered_count" string="Detectados"/>
+                <field name="document_count" string="XML"/>
+                <field name="ride_count" string="RIDE"/>
+                <field name="missing_count" string="Incompletos" decoration-warning="missing_count &gt; 0"/>
+                <field name="linked_count" string="Vinculados"/>
+                <field name="windows_done" optional="hide"/>
+                <field name="message" optional="show"/>
+            </list>
+        </field>
     </record>
     <record id="view_portal_job_form" model="ir.ui.view">
-        <field name="name">kisma.sri.portal.job.form</field><field name="model">kisma.sri.portal.job</field>
-        <field name="arch" type="xml"><form create="0" edit="0" delete="0"><header>
-            <button name="action_refresh" string="Actualizar" type="object"/>
-            <button name="action_pause" string="Pausar" type="object" invisible="state not in ['queued','running']"/>
-            <button name="action_resume" string="Reanudar" type="object" invisible="state != 'paused'"/>
-            <button name="action_use_manual" string="Usar agente manual" type="object" invisible="state != 'paused' or backend != 'dashboard'"/>
-            <button name="action_close_partial" string="Cerrar parcial" type="object" invisible="state != 'paused'" confirm="¿Cerrar este lote incompleto?"/>
-            <button name="action_open_documents" string="Abrir bandeja" type="object"/>
-            <button name="action_export" string="Exportar ZIP" type="object" invisible="document_count == 0"/>
-            <field name="state" widget="statusbar" statusbar_visible="queued,running,paused,finished"/>
-        </header><sheet><group><field name="name"/><field name="company_id"/><field name="origin"/><field name="backend"/><field name="requested_by"/><field name="date_from"/><field name="date_to"/><field name="recipient"/><field name="kinds"/><field name="want_pdf"/></group>
-        <group string="Resultado"><field name="windows_done"/><field name="discovered_count"/><field name="document_count"/><field name="missing_count"/><field name="ride_count"/><field name="linked_count"/><field name="page_count"/><field name="reused_count"/><field name="last_key"/><field name="message"/></group>
-        <field name="document_ids" readonly="1"><list create="0" edit="0" delete="0"><field name="series"/><field name="kind"/><field name="state"/><field name="ride_checksum" optional="hide"/><field name="match_state"/><field name="move_id"/></list></field>
-        <group string="Control de comprobantes"><field name="item_ids" nolabel="1" readonly="1"><list create="0" edit="0" delete="0"><field name="key"/><field name="kind"/><field name="page_no"/><field name="xml_state"/><field name="pdf_state"/><field name="xml_attempts"/><field name="pdf_attempts"/><field name="error_code"/><field name="last_event"/></list></field></group>
-        <group string="Cobertura de páginas"><field name="page_ids" nolabel="1" readonly="1"><list create="0" edit="0" delete="0"><field name="run_no"/><field name="window_no"/><field name="page_no"/><field name="page_total"/><field name="declared_total"/><field name="row_count"/><field name="eligible_count"/><field name="state"/></list></field></group>
-        </sheet></form></field>
+        <field name="name">kisma.sri.portal.job.form</field>
+        <field name="model">kisma.sri.portal.job</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_refresh" string="Actualizar progreso" type="object" icon="fa-refresh" class="oe_highlight"/>
+                    <button name="action_pause" string="Pausar" type="object" icon="fa-pause" invisible="state not in ['queued','running']"/>
+                    <button name="action_resume" string="Reanudar" type="object" icon="fa-play" invisible="state != 'paused'"/>
+                    <button name="action_use_manual" string="Usar agente manual" type="object" invisible="state != 'paused' or backend != 'dashboard'"/>
+                    <button name="action_close_partial" string="Cerrar parcial" type="object" invisible="state != 'paused'" confirm="¿Cerrar este lote incompleto?"/>
+                    <button name="action_open_documents" string="Abrir bandeja" type="object" icon="fa-folder-open"/>
+                    <button name="action_export" string="Exportar ZIP" type="object" icon="fa-download" invisible="document_count == 0"/>
+                    <field name="state" widget="statusbar" statusbar_visible="queued,running,paused,finished"/>
+                </header>
+                <sheet>
+                    <div class="kisma_sri_ui">
+                        <div class="ks-hero">
+                            <div class="ks-hero-icon">
+                                <i class="fa fa-tasks" aria-hidden="true"/>
+                            </div>
+                            <div class="ks-hero-copy">
+                                <h1>Seguimiento de descarga</h1>
+                                <p>Consulta el avance y verifica los archivos de este lote.</p>
+                            </div>
+                            <span class="ks-pill">Kismasoft</span>
+                        </div>
+                        <div class="ks-kpis">
+                            <div class="ks-kpi ks-blue">
+                                <span class="ks-kpi-label">Detectados</span>
+                                <field name="discovered_count" nolabel="1" readonly="1"/>
+                            </div>
+                            <div class="ks-kpi ks-green">
+                                <span class="ks-kpi-label">XML archivados</span>
+                                <field name="document_count" nolabel="1" readonly="1"/>
+                            </div>
+                            <div class="ks-kpi ks-violet">
+                                <span class="ks-kpi-label">RIDE verificados</span>
+                                <field name="ride_count" nolabel="1" readonly="1"/>
+                            </div>
+                            <div class="ks-kpi ks-amber">
+                                <span class="ks-kpi-label">Incompletos</span>
+                                <field name="missing_count" nolabel="1" readonly="1"/>
+                            </div>
+                            <div class="ks-kpi ks-green">
+                                <span class="ks-kpi-label">Vinculados</span>
+                                <field name="linked_count" nolabel="1" readonly="1"/>
+                            </div>
+                            <div class="ks-kpi ks-slate">
+                                <span class="ks-kpi-label">Reutilizados</span>
+                                <field name="reused_count" nolabel="1" readonly="1"/>
+                            </div>
+                        </div>
+                        <div class="ks-message">
+                            <strong>Último resultado: </strong>
+                            <field name="message" nolabel="1"/>
+                        </div>
+                        <div class="ks-panel">
+                            <div class="ks-heading">
+                                <i class="fa fa-calendar" aria-hidden="true"/>
+                                <h2>Datos del lote</h2>
+                            </div>
+                            <group>
+                                <group>
+                                    <field name="name" string="Período"/>
+                                    <field name="company_id"/>
+                                    <field name="recipient"/>
+                                    <field name="date_from" string="Desde"/>
+                                    <field name="date_to" string="Hasta"/>
+                                </group>
+                                <group>
+                                    <field name="backend"/>
+                                    <field name="origin" widget="badge"/>
+                                    <field name="requested_by"/>
+                                    <field name="kinds" string="Tipos (código SRI)"/>
+                                    <field name="want_pdf"/>
+                                </group>
+                            </group>
+                        </div>
+                        <div class="ks-grid mb-3">
+                            <div class="ks-panel">
+                                <div class="ks-heading">
+                                    <i class="fa fa-list-alt" aria-hidden="true"/>
+                                    <h2>Control de cobertura</h2>
+                                </div>
+                                <group>
+                                    <field name="windows_done"/>
+                                    <field name="page_count"/>
+                                    <field name="run_no"/>
+                                </group>
+                                <p class="ks-help">Las cantidades detectadas pueden aumentar durante la consulta. La cobertura solo avanza después de confirmar todos los archivos de la ventana.</p>
+                            </div>
+                            <div class="ks-panel">
+                                <div class="ks-heading">
+                                    <i class="fa fa-file-text-o" aria-hidden="true"/>
+                                    <h2>Último comprobante</h2>
+                                </div>
+                                <div class="ks-break">
+                                    <field name="last_key" nolabel="1"/>
+                                </div>
+                                <p class="ks-help mt-2">Actualiza para consultar los últimos resultados. Los archivos existentes y validados se reutilizan.</p>
+                            </div>
+                        </div>
+                        <div class="ks-notebook">
+                            <notebook>
+                                <page string="Comprobantes archivados" name="archived">
+                                    <field name="document_ids" readonly="1" nolabel="1">
+                                        <list create="0" edit="0" delete="0">
+                                            <field name="issue_date"/>
+                                            <field name="series"/>
+                                            <field name="kind" widget="badge" decoration-info="kind == '01'" decoration-success="kind == '03'" decoration-primary="kind == '04'" decoration-warning="kind == '05'" decoration-muted="kind == '07'"/>
+                                            <field name="state" widget="badge" decoration-success="state == 'done'" decoration-danger="state == 'error'" decoration-warning="state == 'pending'"/>
+                                            <field name="ride_verified" string="RIDE verificado"/>
+                                            <field name="match_state" widget="badge" decoration-success="match_state == 'linked'" decoration-warning="match_state == 'review'" decoration-muted="match_state == 'pending'"/>
+                                            <field name="move_id"/>
+                                            <field name="ride_checksum" optional="hide"/>
+                                        </list>
+                                    </field>
+                                </page>
+                                <page string="Control XML / RIDE" name="items">
+                                    <field name="item_ids" nolabel="1" readonly="1">
+                                        <list create="0" edit="0" delete="0">
+                                            <field name="key"/>
+                                            <field name="kind"/>
+                                            <field name="page_no"/>
+                                            <field name="xml_state" widget="badge" decoration-success="xml_state in ['stored','reused']" decoration-info="xml_state == 'downloading'" decoration-warning="xml_state == 'pending'" decoration-danger="xml_state == 'error'" decoration-muted="xml_state == 'off'"/>
+                                            <field name="pdf_state" widget="badge" decoration-success="pdf_state in ['stored','reused']" decoration-info="pdf_state == 'downloading'" decoration-warning="pdf_state == 'pending'" decoration-danger="pdf_state == 'error'" decoration-muted="pdf_state == 'off'"/>
+                                            <field name="xml_attempts" optional="hide"/>
+                                            <field name="pdf_attempts" optional="hide"/>
+                                            <field name="error_code" optional="show"/>
+                                            <field name="last_event" optional="hide"/>
+                                        </list>
+                                    </field>
+                                </page>
+                                <page string="Cobertura de páginas" name="pages">
+                                    <field name="page_ids" nolabel="1" readonly="1">
+                                        <list create="0" edit="0" delete="0">
+                                            <field name="run_no"/>
+                                            <field name="window_no"/>
+                                            <field name="page_no"/>
+                                            <field name="page_total"/>
+                                            <field name="declared_total"/>
+                                            <field name="row_count"/>
+                                            <field name="eligible_count"/>
+                                            <field name="state" widget="badge" decoration-success="state == 'done'" decoration-info="state == 'seen'"/>
+                                        </list>
+                                    </field>
+                                </page>
+                            </notebook>
+                        </div>
+                    </div>
+                </sheet>
+            </form>
+        </field>
     </record>
-    <record id="action_portal_jobs" model="ir.actions.act_window"><field name="name">Historial portal SRI</field><field name="res_model">kisma.sri.portal.job</field><field name="view_mode">list,form</field></record>
-    <record id="view_portal_plan_list" model="ir.ui.view"><field name="name">kisma.sri.portal.plan.list</field><field name="model">kisma.sri.portal.plan</field><field name="arch" type="xml"><list><field name="name"/><field name="company_id"/><field name="enabled"/><field name="backend"/><field name="days"/><field name="want_pdf"/><field name="last_day"/><field name="covered_until"/></list></field></record>
-    <record id="view_portal_plan_form" model="ir.ui.view"><field name="name">kisma.sri.portal.plan.form</field><field name="model">kisma.sri.portal.plan</field><field name="arch" type="xml"><form><sheet><group><field name="name"/><field name="company_id"/><field name="enabled"/><field name="backend"/><field name="days"/><field name="want_pdf"/><field name="last_day"/><field name="covered_until"/><field name="baseline"/></group></sheet></form></field></record>
-    <record id="action_portal_plans" model="ir.actions.act_window"><field name="name">Programación portal SRI</field><field name="res_model">kisma.sri.portal.plan</field><field name="view_mode">list,form</field></record>
+    <record id="action_portal_jobs" model="ir.actions.act_window">
+        <field name="name">Historial portal SRI</field>
+        <field name="res_model">kisma.sri.portal.job</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="view_portal_plan_list" model="ir.ui.view">
+        <field name="name">kisma.sri.portal.plan.list</field>
+        <field name="model">kisma.sri.portal.plan</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="company_id"/>
+                <field name="enabled"/>
+                <field name="backend"/>
+                <field name="days"/>
+                <field name="want_pdf"/>
+                <field name="last_day"/>
+                <field name="covered_until"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_portal_plan_form" model="ir.ui.view">
+        <field name="name">kisma.sri.portal.plan.form</field>
+        <field name="model">kisma.sri.portal.plan</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="kisma_sri_ui">
+                        <div class="ks-hero">
+                            <div class="ks-hero-icon">
+                                <i class="fa fa-clock-o" aria-hidden="true"/>
+                            </div>
+                            <div class="ks-hero-copy">
+                                <h1>Programación automática</h1>
+                                <p>Configura la ventana diaria de descarga por compañía.</p>
+                            </div>
+                            <span class="ks-pill">Kismasoft</span>
+                        </div>
+                        <div class="ks-panel">
+                            <div class="ks-heading">
+                                <i class="fa fa-cog" aria-hidden="true"/>
+                                <h2>Configuración del plan</h2>
+                            </div>
+                            <group>
+                                <group>
+                                    <field name="name"/>
+                                    <field name="company_id"/>
+                                    <field name="enabled" widget="boolean_toggle"/>
+                                </group>
+                                <group>
+                                    <field name="backend"/>
+                                    <field name="days"/>
+                                    <field name="want_pdf"/>
+                                </group>
+                            </group>
+                        </div>
+                        <div class="ks-guidance mb-3" invisible="not enabled">
+                            <i class="fa fa-info-circle" aria-hidden="true"/>
+                            <span>El cron encola los lotes. El motor seleccionado debe estar activo para procesarlos; no se abre el navegador desde el cron.</span>
+                        </div>
+                        <div class="ks-panel">
+                            <div class="ks-heading">
+                                <i class="fa fa-check-circle-o" aria-hidden="true"/>
+                                <h2>Cobertura confirmada</h2>
+                            </div>
+                            <group>
+                                <field name="last_day"/>
+                                <field name="covered_until"/>
+                                <field name="baseline"/>
+                            </group>
+                            <p class="ks-help">Una interrupción o cierre parcial no adelanta la cobertura confirmada.</p>
+                        </div>
+                    </div>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_portal_plans" model="ir.actions.act_window">
+        <field name="name">Programación portal SRI</field>
+        <field name="res_model">kisma.sri.portal.plan</field>
+        <field name="view_mode">list,form</field>
+    </record>
     <menuitem id="menu_portal_jobs" name="Historial portal SRI" parent="account.menu_finance_payables" action="action_portal_jobs" groups="account.group_account_manager" sequence="38"/>
     <menuitem id="menu_portal_plans" name="Programación portal SRI" parent="account.menu_finance_payables" action="action_portal_plans" groups="account.group_account_manager" sequence="39"/>
 </odoo>
