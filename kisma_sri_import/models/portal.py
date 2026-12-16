@@ -8,6 +8,7 @@ import secrets
 from datetime import timedelta
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError
+from odoo.tools import config
 from .received import company_guard, lock_company, active_action
 from ..services import engine, portal_contract, selection, ride_verify, dashboard_connection
 
@@ -24,6 +25,7 @@ class PortalJob(models.Model):
     name = fields.Char(required=True, readonly=True)
     company_id = fields.Many2one('res.company', required=True, readonly=True, index=True)
     requested_by = fields.Many2one('res.users', readonly=True)
+    execution_user_id = fields.Many2one('res.users', readonly=True, copy=False)
     origin = fields.Selection([('manual','Manual'),('cron','Programada')], default='manual', required=True, readonly=True)
     backend = fields.Selection(BACKENDS, default='manual', required=True, readonly=True, index=True)
     plan_id = fields.Many2one('kisma.sri.portal.plan',readonly=True,check_company=True,ondelete='restrict')
@@ -84,9 +86,29 @@ class PortalJob(models.Model):
             raise UserError(str(exc)) from None
         if plan and (origin!='cron' or plan.company_id!=company):
             raise UserError(_('Plan de descarga incompatible.'))
-        return self.sudo().create({'name': '%s — %s' % (start,end), 'company_id':company.id,
-            'requested_by': self.env.uid, 'origin':origin, 'backend':backend, 'plan_id':plan.id if plan else False, 'date_from':start,'date_to':end,
+        job = self.sudo().create({'name': '%s — %s' % (start,end), 'company_id':company.id,
+            'requested_by': self.env.uid, 'execution_user_id': plan.create_uid.id if plan else self.env.uid,
+            'message': self._queued_message(backend), 'origin':origin, 'backend':backend, 'plan_id':plan.id if plan else False, 'date_from':start,'date_to':end,
             'kinds':','.join(kinds),'recipient':recipient,'want_pdf':want_pdf})
+        if backend == 'dashboard':
+            self._wake_dashboard_cron()
+        return job
+
+    @api.model
+    def _queued_message(self, backend):
+        if backend != 'dashboard':
+            return _('Esperando el agente manual. Abra el navegador del agente.')
+        cron = self.env.ref('kisma_sri_import.cron_dashboard_download', raise_if_not_found=False)
+        if not cron or not cron.sudo().active:
+            return _('Tarea de descarga automática inactiva. Revise las acciones planificadas de Odoo.')
+        return _('Lote en cola. Odoo iniciará la descarga automática mediante la tarea programada; actualice el progreso.')
+
+    @api.model
+    def _wake_dashboard_cron(self):
+        cron = self.env.ref('kisma_sri_import.cron_dashboard_download', raise_if_not_found=False)
+        if cron and cron.sudo().active:
+            # Trigger runs after commit; no login in the interactive HTTP request.
+            cron.sudo()._trigger()
 
     @api.model
     def _dashboard_status(self, company):
@@ -130,7 +152,12 @@ class PortalJob(models.Model):
         return {'type':'ir.actions.act_window','res_model':self._name,'res_id':self.id,'view_mode':'form','target':'current'}
 
     def action_refresh(self):
+        self._scope()
+        self.invalidate_recordset(['state','backend','message'])
+        if self.state == 'queued' and self.backend == 'dashboard':
+            self._wake_dashboard_cron()
         return self._open()
+
 
     def action_pause(self):
         company = self._scope()
@@ -147,7 +174,10 @@ class PortalJob(models.Model):
         if self.state == 'paused':
             if self.sudo().search_count([('company_id','=',company.id),('state','in',['queued','running']),('id','!=',self.id)],limit=1):
                 raise UserError(_('Otro lote está activo.'))
-            self.sudo().write({'state':'queued','message':_('Reanudación; se reutilizan archivos existentes.')})
+            self.sudo().write({'state':'queued','message':self._queued_message(self.backend),
+                               'execution_user_id':self.env.uid})
+            if self.backend == 'dashboard':
+                self._wake_dashboard_cron()
         return self._open()
 
     def action_use_manual(self):
@@ -204,7 +234,7 @@ class PortalJob(models.Model):
         return self._claim(protocol, 'manual')
 
     @api.model
-    def _claim(self, protocol, backend):
+    def _claim(self, protocol, backend, expected_id=None):
         if backend not in dict(BACKENDS):
             raise UserError(_('Motor de descarga incompatible.'))
         if type(protocol) is not int or protocol!=2:
@@ -219,7 +249,10 @@ class PortalJob(models.Model):
         expired.write({'state':'paused','lease_hash':False,'lease_until':False,'worker_id':False,'message':_('Agente desconectado; reanude manualmente.')})
         if model.search_count([('company_id','=',company.id),('state','=','running')],limit=1):
             return {}
-        job = model.search([('company_id','=',company.id),('state','=','queued'),('backend','=',backend)],order='id',limit=1)
+        domain = [('company_id','=',company.id),('state','=','queued'),('backend','=',backend)]
+        if expected_id is not None:
+            domain.append(('id','=',expected_id))
+        job = model.search(domain,order='id',limit=1)
         if not job:
             return {}
         if backend == 'dashboard':
@@ -439,6 +472,19 @@ class PortalJob(models.Model):
         job.write({'windows_done':completed})
         return True
 
+    def agent_stage(self, token, stage):
+        job = self._leased(token)
+        stages = {
+            'browser_start': _('Iniciando el navegador SRI del servidor.'),
+            'login': _('Iniciando sesión con la credencial del Dashboard.'),
+            'received': _('Abriendo comprobantes electrónicos recibidos.'),
+            'query': _('Consultando el período y tipo de comprobante en el SRI.'),
+        }
+        if not isinstance(stage, str) or stage not in stages:
+            raise UserError(_('Etapa incompatible.'))
+        job.write({'message':stages[stage]})
+        return True
+
     def agent_heartbeat(self, token):
         self._leased(token)
         return True
@@ -447,6 +493,12 @@ class PortalJob(models.Model):
         job = self._leased(token)
         total = len(portal_contract.month_windows(job.date_from,job.date_to,job.kinds.split(',')))
         messages = {'session':_('Revise la sesión y la verificación en el navegador.'),
+                    'browser_start':_('No se pudo iniciar el navegador. Revise KISMA_SRI_PYTHON, Playwright, Firefox/Chromium y dependencias del servidor.'),
+                    'login':_('No se completó la autenticación o la comprobación de identidad del SRI. Revise el acceso normal al portal; si solicita verificación adicional, use el agente manual.'),
+                    'received':_('Acceso al perfil validado, pero no se pudo abrir la pantalla de comprobantes recibidos. Revise la navegación o use el agente manual.'),
+                    'query':_('No se completó la consulta o paginación de comprobantes recibidos. Revise el portal y reanude el lote.'),
+                    'timeout':_('Se agotó el tiempo de ejecución. Los archivos confirmados se mantienen; reanude el lote para continuar.'),
+                    'runner':_('El proceso de navegador no respondió correctamente. Revise el entorno Python del Dashboard.'),
                     'credential':_('El agente no pudo abrir la credencial existente del Dashboard. Revise la llave de cifrado del servidor, la base y el RUC de la empresa; no copie ni exponga la clave.'),
                     'portal':_('Cambio del portal, descarga incompleta o tiempo agotado.'),
                     'file':_('Archivo no validado o conflicto; revise el comprobante.'),
@@ -462,6 +514,50 @@ class PortalJob(models.Model):
             raise UserError(_('Resultado incompatible.'))
         job.write({'state':state,'message':message,'lease_hash':False,'lease_until':False,'worker_id':False})
         return True
+
+    @api.model
+    def _cron_dashboard_download(self):
+        """Claim one queued Dashboard job, with a scoped non-root user.
+        Every browser event commits through its own short cursor.
+        """
+        from ..agent.dashboard_runner import run_company
+        job = self.sudo().search([('state','=','queued'),('backend','=','dashboard')],order='id',limit=1)
+        if not job:
+            return
+        cid = job.company_id.id
+        jid = job.id
+        user = job.execution_user_id or (job.plan_id.create_uid if job.plan_id else job.requested_by)
+        uid = user.id or 0
+        # Respect a finite server limit when configured. Keep a margin for cleanup.
+        limit = config.get('limit_time_real_cron', -1)
+        try:
+            limit = int(limit)
+        except (TypeError, ValueError):
+            limit = -1
+        if limit == -1:
+            try:
+                limit = int(config.get('limit_time_real', 120))
+            except (TypeError, ValueError):
+                limit = 120
+        seconds = min(600, max(15, limit - 15)) if limit > 0 else 600
+        if not self._dashboard_ready(job.company_id):
+            outcome = 'unavailable'
+        else:
+            outcome = run_company(self.env,cid,uid,seconds=seconds,job_id=jid)
+        if outcome in ('configuration','neutralized','unavailable'):
+            # Do not overwrite any work started concurrently by an external runner.
+            with self.env.registry.cursor() as cr:
+                local = api.Environment(cr,self.env.uid,{})
+                cr.execute('SELECT pg_try_advisory_xact_lock(%s,%s)',(752183,cid))
+                if not cr.fetchone()[0]:
+                    return
+                rec = local[self._name].sudo().browse(jid).exists()
+                if rec and rec.state=='queued' and rec.backend=='dashboard' and rec.company_id.id==cid:
+                    status,message = rec._dashboard_status(rec.company_id)
+                    if outcome=='configuration' and status=='ready':
+                        message = _('El usuario ejecutor no está habilitado para esta empresa o no es administrador contable. Reanude con un usuario autorizado (no superusuario).')
+                    rec.write({'state':'paused','message':message})
+                cr.commit()
 
     @api.model
     def _cron_portal(self):
