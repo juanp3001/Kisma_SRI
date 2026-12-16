@@ -4,11 +4,11 @@ import os
 from time import monotonic
 
 from .run import Pause
-from .dashboard_browser import run_browser
+from .browser_process import execute
 
 MODEL = 'kisma.sri.portal.job'
 METHODS = frozenset(('agent_heartbeat','agent_page','agent_status','agent_attempt',
-                     'agent_store','agent_page_done','agent_error','agent_checkpoint','agent_finish'))
+                     'agent_store','agent_page_done','agent_error','agent_checkpoint','agent_finish','agent_stage'))
 
 
 def neutralized(env):
@@ -16,15 +16,15 @@ def neutralized(env):
 
 
 class LocalRPC:
-    def __init__(self, registry, uid, cid, job):
+    def __init__(self, registry, uid, cid, job, seconds=2700):
         self.registry, self.uid, self.cid, self.expected = registry, uid, cid, job
-        self.deadline = monotonic() + 2700
+        self.deadline = monotonic() + seconds
 
     def job(self, job, method, *args):
         if method not in METHODS or job is not self.expected:
             raise Pause('portal')
         if method != 'agent_finish' and monotonic() >= self.deadline:
-            raise Pause('portal')
+            raise Pause('timeout')
         from odoo import api
         with self.registry.cursor() as cr:
             env = api.Environment(cr, self.uid, {'allowed_company_ids':[self.cid]})
@@ -47,6 +47,12 @@ def run(env):
         return 'configuration'
     if cid <= 0 or uid <= 0 or uid == SUPERUSER_ID:
         return 'configuration'
+    return run_company(env, cid, uid, dedicated=True)
+
+def run_company(env, cid, uid, *, seconds=2700, dedicated=False, job_id=None):
+    from odoo import api, SUPERUSER_ID
+    if cid <= 0 or uid <= 0 or uid == SUPERUSER_ID:
+        return 'configuration'
     registry = env.registry
     # Dedicated session lock excludes the Dashboard's xact lock until the browser
     # exits. Always unlock explicitly; never return a locked connection to the pool.
@@ -62,16 +68,16 @@ def run(env):
                 with registry.cursor() as cr:
                     local = api.Environment(cr,uid,{'allowed_company_ids':[cid]})
                     user = local.user
-                    if not user.exists() or not user.active or cid not in user.company_ids.ids or not user.has_group('account.group_account_manager') or user.has_group('base.group_system'):
+                    if not user.exists() or not user.active or cid not in user.company_ids.ids or not user.has_group('account.group_account_manager') or (dedicated and user.has_group('base.group_system')):
                         return 'configuration'
                     if neutralized(local):
                         return 'neutralized'
                     company = local.company
-                    job = local[MODEL]._claim(2,'dashboard')
+                    job = local[MODEL]._claim(2,'dashboard',expected_id=job_id)
                     cr.commit()
                 if not job:
                     return 'idle'
-                rpc = LocalRPC(registry,uid,cid,job)
+                rpc = LocalRPC(registry,uid,cid,job,seconds=seconds)
                 outcome = 'session'
                 try:
                     with registry.cursor() as cr:
@@ -87,13 +93,10 @@ def run(env):
                             raise Pause('credential') from None
                         cr.commit()
                     outcome = 'portal'
-                    # Separate shell process: do not inherit Playwright debugging.
-                    os.environ.pop('DEBUG',None)
-                    os.environ.pop('PWDEBUG',None)
-                    run_browser(job,password,rpc)
+                    execute(job,password,rpc,seconds=seconds)
                     outcome = 'done'
                 except Pause as err:
-                    outcome = err.code if err.code in ('session','portal','file','stop','credential') else 'portal'
+                    outcome = err.code if err.code in ('session','portal','file','stop','credential','browser_start','login','received','query','timeout','runner') else 'portal'
                 except KeyboardInterrupt:
                     outcome = 'stop'
                 except Exception:
