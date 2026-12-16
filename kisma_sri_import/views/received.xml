@@ -1,0 +1,33 @@
+<odoo>
+    <record id="view_received_list" model="ir.ui.view">
+        <field name="name">kisma.sri.import.document.list</field><field name="model">kisma.sri.import.document</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0" decoration-success="state == 'done'" decoration-danger="state == 'error'">
+                <header><button name="action_fetch" type="object" string="Recuperar XML (máx. 3)"/></header>
+                <field name="issue_date"/><field name="kind"/><field name="series"/><field name="emitter"/><field name="recipient" optional="hide"/><field name="key" optional="hide"/><field name="company_id" groups="base.group_multi_company"/><field name="state" widget="badge"/><field name="source" optional="show"/><field name="attempts"/><field name="last_error" optional="show"/><field name="match_state" optional="show"/><field name="move_id" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_received_form" model="ir.ui.view">
+        <field name="name">kisma.sri.import.document.form</field><field name="model">kisma.sri.import.document</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header><button name="action_fetch" type="object" string="Recuperar XML" class="oe_highlight" invisible="state == 'done'"/><button name="action_find_bills" type="object" string="Buscar factura relacionada" invisible="kind not in ['01','04']"/><button name="action_match_portal" type="object" string="Vincular documento" invisible="state != 'done'"/><field name="state" widget="statusbar" statusbar_visible="pending,done,error"/></header>
+                <sheet><group><group><field name="company_id"/><field name="kind"/><field name="series"/><field name="key"/><field name="emitter"/><field name="recipient"/></group><group><field name="issue_date"/><field name="authorization_text"/><field name="source"/><field name="attempts"/><field name="last_attempt"/><field name="last_error"/></group></group>
+                <group string="Archivo original o recuperado"><field name="xml_filename" invisible="1"/><field name="xml_data" filename="xml_filename"/><field name="checksum"/><field name="ride_filename" invisible="1"/><field name="ride_data" filename="ride_filename"/><field name="ride_checksum"/><field name="ride_verified"/><field name="match_state"/><field name="move_id"/></group><div class="text-muted">La autorización histórica y la coincidencia estructural no prueban vigencia actual ni validación criptográfica de la firma.</div></sheet>
+            </form>
+        </field>
+    </record>
+    <record id="view_received_search" model="ir.ui.view">
+        <field name="name">kisma.sri.import.document.search</field><field name="model">kisma.sri.import.document</field>
+        <field name="arch" type="xml"><search><field name="series"/><field name="key"/><field name="emitter"/><field name="kind"/><filter name="pending" string="Pendientes" domain="[('state','=','pending')]"/><filter name="archived" string="Archivados" domain="[('state','=','done')]"/><filter name="errors" string="Errores" domain="[('state','=','error')]"/><filter name="issue_date" string="Emisión" date="issue_date"/><group expand="0" string="Agrupar"><filter name="by_kind" string="Tipo" context="{'group_by':'kind'}"/><filter name="by_state" string="Estado" context="{'group_by':'state'}"/></group></search></field>
+    </record>
+    <record id="action_received" model="ir.actions.act_window"><field name="name">Comprobantes recibidos SRI</field><field name="res_model">kisma.sri.import.document</field><field name="view_mode">list,form</field><field name="search_view_id" ref="view_received_search"/></record>
+    <record id="view_intake" model="ir.ui.view">
+        <field name="name">kisma.sri.import.intake.form</field><field name="model">kisma.sri.import.intake</field>
+        <field name="arch" type="xml"><form string="Cargar comprobantes SRI"><group><field name="kind"/><field name="filename" invisible="1"/><field name="payload" filename="filename" required="not result"/><field name="allow_cedula"/><field name="result" invisible="not result"/></group><footer><button name="action_load" string="Procesar archivo" type="object" class="btn-primary" invisible="not payload"/><button name="action_open_archive" string="Abrir bandeja" type="object"/><button string="Cerrar" special="cancel"/></footer></form></field>
+    </record>
+    <record id="action_intake" model="ir.actions.act_window"><field name="name">Cargar TXT o XML SRI</field><field name="res_model">kisma.sri.import.intake</field><field name="view_mode">form</field><field name="target">new</field></record>
+    <menuitem id="menu_received" name="Comprobantes recibidos SRI" parent="account.menu_finance_payables" action="action_received" groups="account.group_account_manager" sequence="35"/>
+    <menuitem id="menu_intake" name="Cargar TXT o XML SRI" parent="account.menu_finance_payables" action="action_intake" groups="account.group_account_manager" sequence="36"/>
+</odoo>
