@@ -34,7 +34,7 @@ class Views(unittest.TestCase):
     def test_filter_preserves_original_actions_and_portal(self):
         root = etree.parse(str(ROOT / 'views' / 'download.xml'))
         buttons = root.xpath('//record[@id="view_download_filter"]//button[@type="object"]/@name')
-        self.assertEqual(set(buttons), {'action_load_index', 'action_preview', 'action_queue', 'action_portal_queue'})
+        self.assertEqual(set(buttons), {'action_load_index', 'action_preview', 'action_queue', 'action_portal_queue', 'action_select_all', 'action_clear_types'})
 
     def test_agent_calls_have_rpc_methods(self):
         methods={n.name for c in ast.parse((ROOT/'models'/'portal.py').read_text()).body if isinstance(c,ast.ClassDef) for n in c.body if isinstance(n,ast.FunctionDef)}
