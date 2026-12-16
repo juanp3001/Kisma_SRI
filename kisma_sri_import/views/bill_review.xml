@@ -81,6 +81,11 @@
                                         <field name="decision"/>
                                         <field name="product_id" domain="[('purchase_ok','=',True),('active','=',True),('company_id','in',[False,company_id])]" options="{'no_create':True,'no_open':True}" invisible="decision != 'existing'"/>
                                         <field name="product_unit" invisible="decision != 'existing'"/>
+                                        <field name="previous_alias_id" options="{'no_open':True}" invisible="not previous_alias_id"/>
+                                            <field name="previous_product_id" invisible="not previous_alias_id" options="{'no_open':True}"/>
+                                            <field name="previous_uom_id" invisible="not previous_alias_id"/>
+                                        <field name="remember_alias" invisible="decision not in ['existing','new']"/>
+                                        <field name="replace_alias" invisible="not previous_alias_id or not remember_alias or decision not in ['existing','new']"/>
                                     </group>
                                     <group string="Nuevo producto" invisible="decision != 'new'">
                                         <field name="new_type"/>
