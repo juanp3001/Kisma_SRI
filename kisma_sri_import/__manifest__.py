@@ -1,6 +1,6 @@
 {
     'name': 'Kismasoft - Importador SRI',
-    'version': '18.0.1.0.11',
+    'version': '18.0.1.0.12',
     'summary': 'Bandeja y recuperación de comprobantes electrónicos recibidos Ecuador',
     'author': 'Kismasoft Sistemas Empresariales',
     'category': 'Accounting/Accounting',
