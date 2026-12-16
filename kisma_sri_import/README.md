@@ -1,7 +1,31 @@
-# Kismasoft Importador SRI — 18.0.1.0.6 (piloto)
+# Kismasoft Importador SRI — 18.0.1.0.7 (piloto)
 Odoo **18 Community**, sin dependencia Enterprise. Motor de navegador separado de Odoo y adaptador SOAP anterior conservado. Código preliminar: no se ha probado la instalación en Odoo real ni el portal en vivo. No activar en producción sin las pruebas indicadas.
 
-## Avances desde 0.5
+## Avances desde 0.6 — conexión opcional al Dashboard
+- Motor seleccionable por lote y plan: agente manual (predeterminado) o conexión Dashboard. La API pública solo reclama el motor manual. El sistema conserva una sola ejecución portal activa por compañía.
+- El Dashboard revisado (18.0.1.0.54) cifra la credencial y cierra el navegador después de cada consulta fiscal; no conserva una sesión lista para reutilizar. El puente local abre una nueva sesión normal, comprueba la identidad mediante la respuesta del perfil y navega a recibidos usando **el mismo contexto efímero**. Nunca exporta cookies, ViewState ni token.
+- No requiere instalar Dashboard para usar el importador manual. Para el nuevo motor verifica módulo instalado, credencial validada (no pendiente), compañía, RUC, base y llave de cifrado del servidor; rechaza bases neutralizadas. El usuario del runner debe ser contable autorizado, no superusuario ni administrador del sistema. Bloqueo compartido con el Dashboard evita competir por la autenticación o cambiar la clave durante una descarga.
+- Una transacción corta por evento, con confirmación persistente. Tiempo de ejecución objetivo máximo 45 minutos por lote; el supervisor debe imponer un límite externo de 50 minutos. Si la navegación o identidad no se verifica, lote pausado. En el historial se puede pasar un lote pausado a **Usar agente manual** y reanudar desde el último checkpoint sin repetir archivos confirmados.
+- La programación Odoo sigue generando lotes; un runner local separado reclama los de Dashboard. El cron no abre navegador por sí solo. No se ha probado aún la transición real del perfil Angular a recibidos JSF ni la autenticación sin interacción; un CAPTCHA o hand-off distinto puede requerir el agente visible. No se eluden barreras ni se envían credenciales a otros dominios.
+
+### Configuración del runner Dashboard (solo piloto, servidor controlado)
+1. Actualizar el importador desde el ZIP (no desinstalar), mantener el Dashboard instalado y validar su conexión SRI. Confirmar que la copia de prueba **no es una base neutralizada** y que el acceso a datos fiscales está autorizado; no quitar la neutralización de una copia para forzar el motor. Probar primero manual.
+2. Preparar una imagen/proceso Odoo dedicado, con la misma versión de Odoo, addons, acceso a BD y filestore y llave existente `KISMA_SRI_KEY_FILE`. No copiar la llave a repositorio ni a otra BD. Instalar Playwright y pypdf en **el Python que ejecutará Odoo shell**, y el navegador correspondiente (`python -m playwright install firefox` o Chromium); agregar dependencias de sistema en la imagen. La variable `KISMA_SRI_PYTHON` del Dashboard no se utiliza aquí: el runner es un proceso Odoo shell separado. No habilitar trazas HTTP, Playwright, SQL debug, volcados de memoria ni grabación de sesiones; ejecutar con cuenta OS restringida y permisos mínimos. No usar la API web del Odoo para obtener credenciales. El runner y Dashboard deben compartir PostgreSQL directo o un pool en modo sesión (no PgBouncer en modo transacción) para que el bloqueo de sesión sea seguro.
+3. Crear usuario Odoo activo dedicado a la compañía y grupo de administrador contable (sin grupo de administrador de sistema). Tomar sus identificadores reales. En el servidor (adaptar binario, BD y configuración):
+
+   ```sh
+   export KISMA_SRI_DASHBOARD_ENABLED=1
+   export KISMA_SRI_COMPANY_ID=ID_COMPANIA
+   export KISMA_SRI_USER_ID=ID_USUARIO_CONTABLE
+   export KISMA_SRI_BROWSER=firefox
+   printf '%s\n' 'from odoo.addons.kisma_sri_import.agent.dashboard_runner import run; print(run(env))' | timeout --kill-after=15s 50m odoo shell -c /etc/odoo/odoo.conf -d NOMBRE_BD --no-http
+   ```
+
+   Sustituir los marcadores; el proceso no recibe contraseñas ni tokens como argumentos. El usuario que invoca Odoo shell debe ser el operador autorizado del servidor, no un usuario remoto. Resultados fijos: `disabled`, `configuration`, `neutralized`, `busy`, `idle`, `done`, `session`, `portal`, `file`, `stop`, `lease_unconfirmed`. En error revisar el historial; si el proceso muere, la concesión expira. No ejecutar una segunda instancia de Odoo HTTP para ello.
+4. En Descargas SRI seleccionar motor **Conexión Kisma Dashboard (piloto)**, RUC y un tipo/periodo corto. Ejecutar el comando una vez; revisar historial y adjuntos. Después repetir el lote, validar duplicados, expiración y modo manual. Si falla la transición entre aplicaciones o aparece verificación del portal, pausar y usar la opción manual; no intentar desactivar mecanismos de protección.
+5. Solo tras aceptar las pruebas, configurar el comando en un timer/supervisor local cada 5 minutos (una instancia por empresa; sin reinicio inmediato ante fallos), y un plan diario con motor Dashboard. El bloqueo impide concurrencia; el timer ejecuta un lote y termina; ir.cron crea ventanas. Sin timer, los lotes Dashboard quedan en cola. No activar en producción sin pruebas de instalación, acceso, aislamiento y descarga reales.
+
+## Avances anteriores desde 0.5
 - Control de cada página: total declarado por PrimeFaces, número de página, filas reales y solicitadas; la consulta no se marca completa ante páginas faltantes, duplicadas, total cambiado o archivos pendientes. Rango parcial por fecha del XML/clave; se recorre el mes completo mediante los filtros del portal. El agente detecta repetición de cualquier clave mensual (el servidor también comprueba las claves solicitadas y el hash de cada página).
 - Registro persistente por comprobante: intentos XML/RIDE, estado separado, reutilización, error categorizado, documento archivado y último evento. Máximo 10 intentos por formato por lote, con pausa en errores. En reanudación se reconsulta desde la primera página de la ventana pendiente sin descargar los archivos ya verificados.
 - RIDE: comparación inequívoca de los 49 dígitos extraídos del texto del PDF con el XML, en agente **y servidor**. No se acepta PDF cifrado, sin clave, con varias claves distintas o superior a 8 MB/50 páginas; revisión. No se hace OCR ni se verifica criptográficamente la firma. Los RIDE ya archivados en 0.5 no se consideran verificados hasta comprobarlos; no se eliminan ni sobrescriben automáticamente. No se reenvía al documento contable un RIDE sin verificación.
@@ -9,12 +33,12 @@ Odoo **18 Community**, sin dependencia Enterprise. Motor de navegador separado d
 - Cambios visuales mínimos de operación (contadores y detalle), no rediseño. Se mantiene la opción de recuperación XML local/SOAP.
 
 ## Alcance y límites
-El agente Playwright abre Chromium visible; el operador inicia sesión y navega a Comprobantes electrónicos recibidos. No guarda contraseñas del SRI ni exporta cookies/tokens; no simula la resolución del CAPTCHA, reCAPTCHA ni otros controles. Ante sesión expirada, verificación, 403/429, cambio del DOM, tiempo agotado u otro error pausa el lote. No se automatizan reintentos contra barreras de seguridad. El agente no reutiliza todavía directamente la sesión del Dashboard; usa su propio contexto autenticado. Si se reinicia, requiere autenticación normal. El motor portal de esta fase usa RUC; la alternativa local por cédula/ambos sigue disponible. La descarga del TXT oficial no está confirmada ni implementada; ZIP generado localmente, máximo 25 MB.
+El agente Playwright abre Chromium visible; el operador inicia sesión y navega a Comprobantes electrónicos recibidos. No guarda contraseñas del SRI ni exporta cookies/tokens; no simula la resolución del CAPTCHA, reCAPTCHA ni otros controles. Ante sesión expirada, verificación, 403/429, cambio del DOM, tiempo agotado u otro error pausa el lote. No se automatizan reintentos contra barreras de seguridad. El agente manual usa su propio contexto autenticado; el motor Dashboard no reutiliza cookies de consultas previas, abre un contexto autenticado nuevo. Si se reinicia, requiere autenticación normal. El motor portal de esta fase usa RUC; la alternativa local por cédula/ambos sigue disponible. La descarga del TXT oficial no está confirmada ni implementada; ZIP generado localmente, máximo 25 MB.
 
 Los selectores del formulario y la paginación se derivaron de tráfico real; la captura no incluyó las respuestas de descarga ni todos los cambios de página. Playwright usa eventos normales de descarga; si el portal abre archivos en visor en vez de descargar, se pausa para adaptar la implementación. No es una garantía de descarga 100% desatendida.
 
 ## Instalación en copia de pruebas
-1. Respaldar BD/filestore. Extraer el ZIP o clonar la rama y copiar solamente la carpeta `kisma_sri_import` a addons personalizados. Si actualiza 0.5, sustituir la carpeta completa **sin desinstalar**. Reiniciar Odoo antes de actualizar y después. Ejemplo Docker (adaptar nombre del contenedor y BD):
+1. Respaldar BD/filestore. Extraer el ZIP o clonar la rama y copiar solamente la carpeta `kisma_sri_import` a addons personalizados. Si actualiza 0.5 o 0.6, sustituir la carpeta completa **sin desinstalar**. Reiniciar Odoo antes de actualizar y después. Ejemplo Docker (adaptar nombre del contenedor y BD):
 
    ```sh
    docker restart odoo18
@@ -46,7 +70,7 @@ Los selectores del formulario y la paginación se derivaron de tráfico real; la
    ./.venv/Scripts/python.exe agent/run.py
    ```
 
-   Sustituir URL, BD, usuario, ID real de compañía y RUC autorizado. HTTP solo localhost, HTTPS para remoto. En Linux/macOS usar `python3 -m venv .venv`, `.venv/bin/python` y variables `export`; Chromium puede requerir dependencias del sistema. No instalar Playwright en el worker Odoo. El agente no requiere acceso a PostgreSQL. Actualizar agente y addon juntos: protocolo 2; un agente 0.5 no puede reclamar un trabajo 0.6.
+   Sustituir URL, BD, usuario, ID real de compañía y RUC autorizado. HTTP solo localhost, HTTPS para remoto. En Linux/macOS usar `python3 -m venv .venv`, `.venv/bin/python` y variables `export`; Chromium puede requerir dependencias del sistema. Para el agente manual no instalar Playwright en el worker Odoo. El motor Dashboard requiere un proceso shell separado, como se indica arriba. El agente no requiere acceso a PostgreSQL. Actualizar agente y addon juntos: protocolo 2; un agente 0.5 no puede reclamar un trabajo 0.6.
 5. Autenticar normalmente en Chromium, verificar la cuenta y navegar a recibidos. Pulsar Enter en consola para iniciar espera de trabajos. No abrir cuentas de otros contribuyentes en este contexto.
 6. Contabilidad > Proveedores > Descargas SRI: seleccionar un rango corto, RUC y tipo comprobante, pulsar **Descargar XML y RIDE del portal**. Historial portal SRI muestra páginas, documentos, archivos incompletos, RIDE verificados, vínculo contable y resultado.
 7. En caso de error, corregir el portal o revisar el archivo, reanudar el lote en Odoo y pulsar Enter en la terminal. Si se cae el agente, la concesión de 5 minutos caduca y el cron pausa el trabajo. En caso de agotar intentos o discrepancia, usar revisión o cerrar parcialmente y crear nueva consulta. No se supone cobertura completa por cerrar parcial.
