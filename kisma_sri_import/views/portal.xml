@@ -75,6 +75,7 @@
                         <div class="ks-message">
                             <strong>Último resultado: </strong>
                             <field name="message" nolabel="1"/>
+                            <p class="ks-help mt-2" invisible="state != 'queued' or backend != 'dashboard'">Si continúa en cola, confirme que Odoo ejecuta cron y que la tarea Kismasoft SRI: descargar XML y RIDE del Dashboard está activa.</p>
                         </div>
                         <div class="ks-panel">
                             <div class="ks-heading">
@@ -93,6 +94,7 @@
                                     <field name="backend"/>
                                     <field name="origin" widget="badge"/>
                                     <field name="requested_by"/>
+                                    <field name="execution_user_id" invisible="backend != 'dashboard'"/>
                                     <field name="kinds" string="Tipos (código SRI)"/>
                                     <field name="want_pdf"/>
                                 </group>
