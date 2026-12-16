@@ -1,5 +1,14 @@
-# Kismasoft Importador SRI — 18.0.1.0.7 (piloto)
+# Kismasoft Importador SRI — 18.0.1.0.8 (piloto)
 Odoo **18 Community**, sin dependencia Enterprise. Motor de navegador separado de Odoo y adaptador SOAP anterior conservado. Código preliminar: no se ha probado la instalación en Odoo real ni el portal en vivo. No activar en producción sin las pruebas indicadas.
+
+## Novedades 0.8 — interfaz de trabajo
+- Pantalla de descarga con tarjetas seleccionables por comprobante: factura azul, liquidación verde, nota de crédito violeta, nota de débito ámbar y retención gris azulado. Las acciones Seleccionar todos / Limpiar solo cambian los filtros del asistente.
+- Acciones Portal y recuperación local separadas visualmente; el botón de descarga del portal sigue disponible solo para fechas y RUC. La instrucción cambia según el motor seleccionado.
+- Seguimiento del lote: totales identificados hasta ese momento, XML archivados, RIDE verificados, archivos incompletos, vinculados y reutilizados. Historial con pestañas para comprobantes, archivos y páginas; los recuentos no se presentan como un porcentaje definitivo del SRI.
+- Bandeja con tipo y estado en badges, filtros por tipos, columnas XML / RIDE y vinculación. Ficha con archivos, vinculación y trazabilidad en secciones separadas.
+- Programación y recuperación local con el mismo diseño. CSS local cargado en `web.assets_backend`, sin JavaScript propio, librerías externas ni cambios de tema global. No se modifica el motor de descarga, los modelos de archivo o vinculación, ni la separación de compañías.
+- Actualizar `kisma_sri_import` sin desinstalar; reiniciar Odoo y recargar el navegador para regenerar assets. Validar las vistas y acciones primero en una copia de pruebas. Se ha comprobado la estructura XML y la lógica offline; la instalación y la apariencia dentro de un servidor Odoo real aún requieren prueba.
+- La previsualización visual enviada aparte usa datos ficticios y no es una captura del entorno Odoo conectado al SRI.
 
 ## Avances desde 0.6 — conexión opcional al Dashboard
 - Motor seleccionable por lote y plan: agente manual (predeterminado) o conexión Dashboard. La API pública solo reclama el motor manual. El sistema conserva una sola ejecución portal activa por compañía.
