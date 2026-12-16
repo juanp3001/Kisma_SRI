@@ -1,0 +1,117 @@
+<odoo>
+    <record id="view_sri_bill_review_form" model="ir.ui.view">
+        <field name="name">kisma.sri.bill.review.form</field>
+        <field name="model">kisma.sri.bill.review</field>
+        <field name="arch" type="xml">
+            <form string="Revisión inteligente de factura" create="0" delete="0">
+                <header>
+                    <button name="action_create_draft" type="object" string="Crear factura en borrador" class="oe_highlight" icon="fa-check" invisible="not confirm_review" confirm="¿Crear la factura en borrador y los maestros marcados como nuevos? No se contabilizará ni se ajustará el stock."/>
+                </header>
+                <sheet>
+                    <field name="company_id" invisible="1"/>
+                    <field name="currency_id" invisible="1"/>
+                    <field name="support_stock" invisible="1"/>
+                    <div class="kisma_sri_ui">
+                        <div class="ks-hero">
+                            <div class="ks-hero-icon"><i class="fa fa-magic" aria-hidden="true"/></div>
+                            <div class="ks-hero-copy"><h1>Importación inteligente</h1><p>Revisa el proveedor, el catálogo de productos y la configuración contable.</p></div>
+                            <span class="ks-pill">Kismasoft</span>
+                        </div>
+                        <div class="ks-kpis">
+                            <div class="ks-kpi ks-blue"><span class="ks-kpi-label">Subtotal XML</span><field name="amount_net" nolabel="1"/></div>
+                            <div class="ks-kpi ks-violet"><span class="ks-kpi-label">IVA XML</span><field name="amount_tax" nolabel="1"/></div>
+                            <div class="ks-kpi ks-green"><span class="ks-kpi-label">Total XML</span><field name="amount_total" nolabel="1"/></div>
+                        </div>
+                        <div class="ks-grid mb-3">
+                            <div class="ks-panel">
+                                <div class="ks-heading"><i class="fa fa-id-card-o" aria-hidden="true"/><h2>Proveedor</h2></div>
+                                <group><field name="supplier_name"/><field name="supplier_vat"/><field name="partner_hint"/></group>
+                                <div class="ks-field">
+                                    <label for="supplier_mode"/><field name="supplier_mode" string="Acción"/>
+                                </div>
+                                <group>
+                                    <field name="partner_id" domain="[('vat','=',supplier_vat),('company_id','in',[False,company_id]),('active','=',True)]" options="{'no_create':True,'no_open':True}" invisible="supplier_mode != 'existing'" required="supplier_mode == 'existing'"/>
+                                    <field name="supplier_company" invisible="supplier_mode != 'new'"/>
+                                </group>
+                            </div>
+                            <div class="ks-panel">
+                                <div class="ks-heading"><i class="fa fa-calendar" aria-hidden="true"/><h2>Datos contables</h2></div>
+                                <group>
+                                    <field name="document_id" options="{'no_open':True}"/>
+                                    <field name="invoice_ref"/>
+                                    <field name="issue_date"/>
+                                    <field name="journal_id" required="1" domain="[('company_id','=',company_id),('type','=','purchase'),('active','=',True)]" options="{'no_create':True,'no_open':True}"/>
+                                </group>
+                                <div class="ks-guidance"><i class="fa fa-info-circle" aria-hidden="true"/><span>El borrador mantiene la fecha y los importes del XML. Revisa los datos fiscales y vencimientos en Odoo antes de validarlo.</span></div>
+                            </div>
+                        </div>
+                        <div class="ks-panel">
+                            <div class="ks-heading"><i class="fa fa-cubes" aria-hidden="true"/><h2>Coincidencias de productos</h2></div>
+                            <p class="ks-help mb-3">Abre el detalle de cada línea para elegir un producto existente, crear uno nuevo o registrar un gasto sin producto. Las sugerencias por nombre y código no son vinculaciones automáticas.</p>
+                            <field name="line_ids" nolabel="1">
+                                <list editable="bottom" create="0" delete="0" open_form_view="1">
+                                    <field name="company_id" column_invisible="1"/>
+                                    <field name="currency_id" column_invisible="1"/>
+                                    <field name="index"/>
+                                    <field name="source_code" optional="show"/>
+                                    <field name="description"/>
+                                    <field name="quantity"/>
+                                    <field name="unit_price" optional="hide"/>
+                                    <field name="discount_value" optional="hide"/>
+                                    <field name="net"/>
+                                    <field name="vat_code" optional="show"/>
+                                    <field name="vat_rate"/>
+                                    <field name="hint" optional="show" width="238px"/>
+                                    <field name="decision" decoration-warning="decision == 'review'"/>
+                                    <field name="product_id" domain="[('purchase_ok','=',True),('active','=',True),('company_id','in',[False,company_id])]" options="{'no_create':True,'no_open':True}" readonly="decision != 'existing'"/>
+                                    <field name="tax_id" domain="[('company_id','=',company_id),('type_tax_use','=','purchase'),('amount_type','=','percent'),('price_include','=',False),('amount','=',vat_rate),('active','=',True)]" options="{'no_create':True,'no_open':True}"/>
+                                    <field name="account_id" domain="[('company_ids','in',[company_id]),('deprecated','=',False),('account_type','in',['expense','expense_direct_cost','expense_depreciation','asset_current','asset_non_current','asset_fixed','asset_prepayments'])]" options="{'no_create':True,'no_open':True}"/>
+                                </list>
+                                <form string="Revisión de producto" create="0" delete="0">
+                                    <field name="company_id" invisible="1"/>
+                                    <field name="currency_id" invisible="1"/>
+                                    <field name="support_stock" invisible="1"/>
+                                    <group string="Datos originales (XML)">
+                                        <group><field name="index"/><field name="source_code"/><field name="source_aux"/><field name="description"/></group>
+                                        <group><field name="quantity"/><field name="unit_price"/><field name="discount_value"/><field name="net"/><field name="vat_code"/><field name="vat_rate"/><field name="vat_amount"/></group>
+                                    </group>
+                                    <group string="Coincidencias de catálogo">
+                                        <field name="candidate_ids" widget="many2many_tags" options="{'no_create':True}"/>
+                                        <field name="hint"/>
+                                        <field name="decision"/>
+                                        <field name="product_id" domain="[('purchase_ok','=',True),('active','=',True),('company_id','in',[False,company_id])]" options="{'no_create':True,'no_open':True}" invisible="decision != 'existing'"/>
+                                        <field name="product_unit" invisible="decision != 'existing'"/>
+                                    </group>
+                                    <group string="Nuevo producto" invisible="decision != 'new'">
+                                        <field name="new_type"/>
+                                        <field name="category_id" options="{'no_create':True}"/>
+                                        <field name="uom_id" options="{'no_create':True}"/>
+                                        <div class="alert alert-warning" role="alert" invisible="support_stock or new_type != 'stock'">Instale Inventario para crear un bien con seguimiento de existencias.</div>
+                                        <div class="text-muted" colspan="2">Se creará el producto con el nombre y código del XML. No se genera una recepción de mercadería ni cantidades de stock.</div>
+                                    </group>
+                                    <group string="Contabilización">
+                                        <field name="tax_id" domain="[('company_id','=',company_id),('type_tax_use','=','purchase'),('amount_type','=','percent'),('price_include','=',False),('amount','=',vat_rate),('active','=',True)]" options="{'no_create':True,'no_open':True}"/>
+                                        <field name="account_id" domain="[('company_ids','in',[company_id]),('deprecated','=',False),('account_type','in',['expense','expense_direct_cost','expense_depreciation','asset_current','asset_non_current','asset_fixed','asset_prepayments'])]" options="{'no_create':True,'no_open':True}"/>
+                                    </group>
+                                </form>
+                            </field>
+                        </div>
+                        <div class="ks-panel" invisible="not rounding_note">
+                            <div class="ks-heading"><i class="fa fa-exclamation-triangle" aria-hidden="true"/><h2>Diferencias de redondeo del XML</h2></div>
+                            <div class="alert alert-warning" role="alert"><field name="rounding_note" nolabel="1"/><p class="mb-0">No se ajustan los importes automáticamente. El total calculado por Odoo debe coincidir con la cabecera.</p></div>
+                            <div class="d-flex gap-2 align-items-start"><field name="confirm_rounding" nolabel="1"/><label for="confirm_rounding"/></div>
+                        </div>
+                        <div class="ks-panel">
+                            <div class="ks-heading"><i class="fa fa-check-circle-o" aria-hidden="true"/><h2>Confirmar revisión</h2></div>
+                            <div class="ks-guidance"><i class="fa fa-shield" aria-hidden="true"/><span>Confirma las unidades y el código IVA, incluso cuando distintas categorías tienen 0%. Si no coinciden los importes calculados, se revierten los cambios.</span></div>
+                            <div class="d-flex gap-2 align-items-start mt-3"><field name="confirm_review" nolabel="1"/><label for="confirm_review"/></div>
+                            <div class="ks-actions mt-3">
+                                <button name="action_create_draft" type="object" string="Crear factura en borrador" class="btn btn-primary ks-primary" icon="fa-check" invisible="not confirm_review" confirm="¿Crear la factura y los maestros seleccionados?"/>
+                            </div>
+                        </div>
+                    </div>
+                </sheet>
+            </form>
+        </field>
+    </record>
+</odoo>
