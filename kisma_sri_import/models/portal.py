@@ -9,7 +9,7 @@ from datetime import timedelta
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError
 from .received import company_guard, lock_company, active_action
-from ..services import engine, portal_contract, selection, ride_verify
+from ..services import engine, portal_contract, selection, ride_verify, dashboard_connection
 
 LEASE = timedelta(minutes=5)
 BACKENDS = [('manual','Agente con sesión manual'),('dashboard','Conexión Kisma Dashboard (piloto)')]
@@ -71,8 +71,10 @@ class PortalJob(models.Model):
         lock_company(self.env, company)
         if backend not in dict(BACKENDS):
             raise UserError(_('Motor de descarga incompatible.'))
-        if backend == 'dashboard' and not self._dashboard_ready(company):
-            raise UserError(_('Configure y valide la conexión SRI del Dashboard en esta empresa y use una base no neutralizada.'))
+        if backend == 'dashboard':
+            state, message = self._dashboard_status(company)
+            if state != 'ready':
+                raise UserError(message)
         if self.sudo().search_count([('company_id','=',company.id),('state','in',['queued','running','paused'])], limit=1):
             raise UserError(_('Ya hay un lote portal pendiente. Reanúdelo o ciérrelo antes de crear otro.'))
         try:
@@ -87,14 +89,33 @@ class PortalJob(models.Model):
             'kinds':','.join(kinds),'recipient':recipient,'want_pdf':want_pdf})
 
     @api.model
-    def _dashboard_ready(self, company):
+    def _dashboard_status(self, company):
+        # Internal method: only status labels cross this boundary, never secrets.
         cfg = self.env['ir.config_parameter'].sudo()
-        if str(cfg.get_param('database.is_neutralized', '')).lower() in ('true','1','yes'):
-            return False
-        if not self.env['ir.module.module'].sudo().search_count([('name','=','kisma_business_dashboard'),('state','=','installed')],limit=1):
-            return False
-        return bool(cfg.get_param('kisma.sri.credential.%s' % company.id, '')) and not bool(
-            cfg.get_param('kisma.sri.credential_pending.%s' % company.id, ''))
+        cid = company.id
+        state = dashboard_connection.connection_state(
+            neutralized=cfg.get_param('database.is_neutralized', ''),
+            installed=bool(self.env['ir.module.module'].sudo().search_count([
+                ('name','=','kisma_business_dashboard'),('state','=','installed')],limit=1)),
+            vat=company.vat,
+            saved=bool(cfg.get_param('kisma.sri.credential.%s' % cid, '')),
+            pending=bool(cfg.get_param('kisma.sri.credential_pending.%s' % cid, '')),
+            last_attempt=cfg.get_param('kisma.sri.attempt_status.%s' % cid, ''),
+        )
+        messages = {
+            'ready': _('Credencial del Dashboard guardada y validada para esta empresa. No vuelva a ingresarla. El agente del servidor verificará la sesión al procesar el lote.'),
+            'neutralized': _('Esta base está neutralizada. La conexión automática se mantiene bloqueada por seguridad, aunque el Dashboard muestre datos previos. Use el agente manual autorizado o una base operativa no neutralizada.'),
+            'missing_dashboard': _('No se detectó Kisma Business Dashboard instalado en esta base. Compruebe la instalación o utilice el agente manual.'),
+            'invalid_ruc': _('El RUC de la empresa activa debe tener 13 dígitos. Revise la compañía seleccionada.'),
+            'missing_credential': _('No se encontró una credencial de portal guardada para esta empresa. El Dashboard puede mostrar datos de caché o un proveedor autorizado sin una clave reutilizable. Verifique la configuración existente de esa empresa.'),
+            'pending': _('La credencial ya está guardada en el Dashboard, pero su validación está pendiente. Pulse Actualizar en el Dashboard sin volver a introducir la clave; después revise este diagnóstico.'),
+            'reauthorize': _('El último intento del Dashboard indicó que la autorización requiere revisión. Compruebe la conexión existente desde el Dashboard antes de volver a intentar.'),
+        }
+        return state, messages[state]
+
+    @api.model
+    def _dashboard_ready(self, company):
+        return self._dashboard_status(company)[0] == 'ready'
 
     def _scope(self):
         self.ensure_one()
@@ -201,9 +222,11 @@ class PortalJob(models.Model):
         job = model.search([('company_id','=',company.id),('state','=','queued'),('backend','=',backend)],order='id',limit=1)
         if not job:
             return {}
-        if backend == 'dashboard' and not self._dashboard_ready(company):
-            job.write({'state':'paused','message':_('Conexión Dashboard no disponible; revise la configuración.')})
-            return {}
+        if backend == 'dashboard':
+            state, message = self._dashboard_status(company)
+            if state != 'ready':
+                job.write({'state':'paused','message':message})
+                return {}
         if job.recipient != (company.vat or '').strip():
             job.write({'state':'paused','message':_('Identificación modificada; revise la compañía.')})
             return {}
@@ -424,6 +447,7 @@ class PortalJob(models.Model):
         job = self._leased(token)
         total = len(portal_contract.month_windows(job.date_from,job.date_to,job.kinds.split(',')))
         messages = {'session':_('Revise la sesión y la verificación en el navegador.'),
+                    'credential':_('El agente no pudo abrir la credencial existente del Dashboard. Revise la llave de cifrado del servidor, la base y el RUC de la empresa; no copie ni exponga la clave.'),
                     'portal':_('Cambio del portal, descarga incompleta o tiempo agotado.'),
                     'file':_('Archivo no validado o conflicto; revise el comprobante.'),
                     'stop':_('Agente detenido por el operador.')}
