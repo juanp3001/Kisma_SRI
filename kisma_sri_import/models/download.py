@@ -6,6 +6,7 @@ import zipfile
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError
 from .received import company_guard, lock_company, active_action
+from .portal import BACKENDS
 from ..services import engine, selection
 
 MAX_JOB = 2000
@@ -26,6 +27,7 @@ class DownloadFilter(models.TransientModel):
     debit = fields.Boolean('Notas de débito')
     withholding = fields.Boolean('Retenciones')
     identification = fields.Selection([('ruc','Solo RUC'),('cedula','Solo cédula'),('both','RUC y cédula del mismo titular')], default='ruc', required=True)
+    portal_backend = fields.Selection(BACKENDS, default='manual', required=True, string='Motor portal')
     confirm_holder = fields.Boolean('Confirmo que ambas identificaciones corresponden al mismo titular')
     output = fields.Selection([('xml','XML'),('xml_index','XML y reporte local TXT')], default='xml_index', required=True)
 
@@ -73,7 +75,7 @@ class DownloadFilter(models.TransientModel):
             raise UserError(_('La primera versión del motor portal requiere fechas y RUC.'))
         start,end = selection.period_bounds(self.date_from,self.date_to,self.date_mode)
         kinds = [k for k,checked in [('01',self.invoice),('03',self.liquidation),('04',self.credit),('05',self.debit),('07',self.withholding)] if checked]
-        job = self.env['kisma.sri.portal.job']._enqueue(company,start,end,kinds,want_pdf=True)
+        job = self.env['kisma.sri.portal.job']._enqueue(company,start,end,kinds,want_pdf=True,backend=self.portal_backend)
         return self.env['kisma.sri.portal.job'].browse(job.id)._open()
 
     def action_queue(self):
