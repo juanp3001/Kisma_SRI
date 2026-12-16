@@ -1,0 +1,85 @@
+<odoo>
+    <record id="view_download_filter" model="ir.ui.view">
+        <field name="name">kisma.sri.import.filter.form</field>
+        <field name="model">kisma.sri.import.filter</field>
+        <field name="arch" type="xml">
+            <form string="Comprobantes recibidos SRI">
+                <sheet>
+                    <div class="oe_title"><h1>Kismasoft Importador SRI</h1><p class="text-muted">Consulta y recuperación de comprobantes electrónicos recibidos</p></div>
+                    <div class="alert alert-info" role="status">Motor portal (piloto): descarga por fechas mediante agente de navegador autenticado. La recuperación XML por clave y el índice local siguen disponibles.</div>
+                    <div class="border rounded p-3 mb-3">
+                        <group col="2">
+                            <group><field name="mode" widget="radio" options="{'horizontal': True}"/><field name="date_mode" widget="radio" options="{'horizontal': True}" invisible="mode != 'dates'"/></group>
+                            <group invisible="mode != 'dates'"><field name="date_from"/><field name="date_to"/></group>
+                        </group>
+                        <group invisible="mode != 'keys'"><field name="keys" placeholder="Una clave de 49 dígitos por línea" required="mode == 'keys'"/></group>
+                        <div invisible="mode != 'dates'" class="mb-3">
+                            <div class="mb-2"><strong>Tipo de comprobante</strong></div>
+                            <div class="d-flex flex-wrap gap-3">
+                                <div class="d-flex align-items-center gap-1"><field name="invoice" nolabel="1"/><label for="invoice"/></div>
+                                <div class="d-flex align-items-center gap-1"><field name="liquidation" nolabel="1"/><label for="liquidation"/></div>
+                                <div class="d-flex align-items-center gap-1"><field name="credit" nolabel="1"/><label for="credit"/></div>
+                                <div class="d-flex align-items-center gap-1"><field name="debit" nolabel="1"/><label for="debit"/></div>
+                                <div class="d-flex align-items-center gap-1"><field name="withholding" nolabel="1"/><label for="withholding"/></div>
+                            </div>
+                        </div>
+                        <group col="2"><group><field name="identification"/></group><group><field name="output"/></group></group>
+                        <group invisible="identification == 'ruc'"><field name="confirm_holder" required="identification != 'ruc'"/></group>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 mt-3">
+                        <button name="action_load_index" type="object" string="Cargar TXT o XML SRI" class="btn-secondary"/>
+                        <button name="action_preview" type="object" string="Consultar documentos cargados" class="btn-secondary"/>
+                        <button name="action_portal_queue" type="object" string="Descargar XML y RIDE del portal" class="btn-primary" invisible="mode != 'dates' or identification != 'ruc'"/><button name="action_queue" type="object" string="Iniciar recuperación XML local/SOAP" class="btn-secondary"/>
+                    </div>
+                    <p class="text-muted mt-2">Los XML archivados no se descargan otra vez. La cola procesa por lotes sin crear asientos contables. El reporte TXT exportado es un índice local, no el reporte oficial del portal.</p>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="view_download_job_list" model="ir.ui.view">
+        <field name="name">kisma.sri.import.job.list</field><field name="model">kisma.sri.import.job</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="name"/><field name="create_date"/><field name="company_id" groups="base.group_multi_company"/><field name="requested_by"/><field name="total"/><field name="archived"/><field name="pending"/><field name="errors"/><field name="progress" widget="progressbar"/><field name="state" widget="badge" decoration-success="state == 'finished'" decoration-warning="state == 'paused'"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_download_job_form" model="ir.ui.view">
+        <field name="name">kisma.sri.import.job.form</field><field name="model">kisma.sri.import.job</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_refresh" type="object" string="Actualizar progreso" class="oe_highlight"/>
+                    <button name="action_pause" type="object" string="Pausar" invisible="state != 'queued'"/>
+                    <button name="action_resume" type="object" string="Reanudar / reintentar" invisible="state == 'queued' or archived == total"/>
+                    <button name="action_export" type="object" string="Exportar ZIP" invisible="archived == 0"/>
+                    <button name="action_open_documents" type="object" string="Abrir bandeja"/>
+                    <field name="state" widget="statusbar" statusbar_visible="queued,paused,finished"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1><p class="text-muted">Progreso de descarga de XML · Kismasoft</p></div>
+                    <group col="4"><field name="company_id"/><field name="requested_by"/><field name="output"/><field name="create_date"/></group>
+                    <group string="Progreso de descarga" col="4"><field name="total"/><field name="archived"/><field name="pending"/><field name="errors"/><field name="progress" widget="progressbar"/><field name="message"/></group>
+                    <div class="text-muted">Actualice el progreso para ver el resultado del trabajo programado de Odoo. Un lote finalizado puede contener errores. Los XML descargados permanecen en la bandeja, por compañía y clave.</div>
+                    <group string="Comprobantes seleccionados">
+                        <field name="document_ids" nolabel="1" readonly="1" colspan="2">
+                            <list create="0" edit="0" delete="0"><field name="issue_date"/><field name="kind"/><field name="series"/><field name="emitter"/><field name="state" widget="badge" decoration-success="state == 'done'" decoration-danger="state == 'error'"/><field name="attempts"/><field name="last_error" optional="show"/></list>
+                        </field>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="view_download_export" model="ir.ui.view">
+        <field name="name">kisma.sri.import.export.form</field><field name="model">kisma.sri.import.export</field>
+        <field name="arch" type="xml"><form create="0" edit="0" delete="0"><group><field name="filename" invisible="1"/><field name="payload" filename="filename"/></group><footer><button string="Cerrar" special="cancel"/></footer></form></field>
+    </record>
+    <record id="action_download_filter" model="ir.actions.act_window">
+        <field name="name">Descargas SRI</field><field name="res_model">kisma.sri.import.filter</field><field name="view_mode">form</field><field name="target">current</field>
+    </record>
+    <record id="action_download_jobs" model="ir.actions.act_window">
+        <field name="name">Historial de descargas SRI</field><field name="res_model">kisma.sri.import.job</field><field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="menu_download_filter" name="Descargas SRI" parent="account.menu_finance_payables" action="action_download_filter" groups="account.group_account_manager" sequence="34"/>
+    <menuitem id="menu_download_jobs" name="Historial de descargas SRI" parent="account.menu_finance_payables" action="action_download_jobs" groups="account.group_account_manager" sequence="37"/>
+</odoo>
