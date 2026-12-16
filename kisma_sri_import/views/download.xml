@@ -115,6 +115,16 @@
                                     <label for="portal_backend"/>
                                     <field name="portal_backend"/>
                                 </div>
+                                <div class="ks-field mt-2" invisible="mode != 'dates' or identification != 'ruc'">
+                                    <field name="dashboard_ready" invisible="1"/>
+                                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                                        <span class="badge text-bg-success" invisible="not dashboard_ready">Credencial validada</span>
+                                        <span class="badge text-bg-warning" invisible="dashboard_ready">Revisar conexión</span>
+                                        <field name="dashboard_company" nolabel="1" readonly="1"/>
+                                    </div>
+                                    <field name="dashboard_message" nolabel="1" readonly="1"/>
+                                    <button name="action_detect_dashboard" type="object" string="Detectar conexión del Dashboard" icon="fa-refresh" class="btn btn-secondary ks-secondary"/>
+                                </div>
                                 <div class="ks-field mt-2">
                                     <label for="output" string="Salida de recuperación local"/>
                                     <field name="output"/>
@@ -137,7 +147,7 @@
                                 </div>
                                 <div class="ks-guidance" invisible="portal_backend != 'dashboard'">
                                     <i class="fa fa-info-circle" aria-hidden="true"/>
-                                    <span>Requiere la conexión Dashboard validada y el runner activo en el servidor.</span>
+                                    <span>Usa la credencial existente del Dashboard. Requiere el agente local activo en el servidor; no reutiliza cookies de una sesión anterior.</span>
                                 </div>
                             </div>
                             <div class="ks-guidance" invisible="mode == 'dates' and identification == 'ruc'">
