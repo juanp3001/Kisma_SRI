@@ -59,7 +59,8 @@ class RPC:
 
 def is_portal(page):
     url=urlsplit(page.url)
-    return url.scheme=='https' and url.hostname==PORTAL_HOST and url.path==PORTAL_PATH
+    return (url.scheme=='https' and url.hostname==PORTAL_HOST and url.port in (None,443)
+            and not url.username and not url.password and url.path==PORTAL_PATH)
 
 def control(page,name):
     return page.locator('[name="frmPrincipal:'+name+'"]')
