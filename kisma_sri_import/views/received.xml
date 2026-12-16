@@ -1,33 +1,199 @@
 <odoo>
     <record id="view_received_list" model="ir.ui.view">
-        <field name="name">kisma.sri.import.document.list</field><field name="model">kisma.sri.import.document</field>
+        <field name="name">kisma.sri.import.document.list</field>
+        <field name="model">kisma.sri.import.document</field>
         <field name="arch" type="xml">
-            <list create="0" edit="0" delete="0" decoration-success="state == 'done'" decoration-danger="state == 'error'">
-                <header><button name="action_fetch" type="object" string="Recuperar XML (máx. 3)"/></header>
-                <field name="issue_date"/><field name="kind"/><field name="series"/><field name="emitter"/><field name="recipient" optional="hide"/><field name="key" optional="hide"/><field name="company_id" groups="base.group_multi_company"/><field name="state" widget="badge"/><field name="source" optional="show"/><field name="attempts"/><field name="last_error" optional="show"/><field name="match_state" optional="show"/><field name="move_id" optional="hide"/>
+            <list create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_fetch" type="object" string="Recuperar XML (máx. 3)"/>
+                </header>
+                <field name="issue_date"/>
+                <field name="kind" widget="badge" decoration-info="kind == '01'" decoration-success="kind == '03'" decoration-primary="kind == '04'" decoration-warning="kind == '05'" decoration-muted="kind == '07'"/>
+                <field name="series"/>
+                <field name="emitter"/>
+                <field name="state" widget="badge" decoration-success="state == 'done'" decoration-danger="state == 'error'" decoration-warning="state == 'pending'"/>
+                <field name="ride_verified" string="RIDE verificado"/>
+                <field name="match_state" widget="badge" decoration-success="match_state == 'linked'" decoration-warning="match_state == 'review'" decoration-muted="match_state == 'pending'"/>
+                <field name="move_id" optional="show"/>
+                <field name="recipient" optional="hide"/>
+                <field name="key" optional="hide"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+                <field name="source" optional="hide"/>
+                <field name="attempts" optional="hide"/>
+                <field name="last_error" optional="hide"/>
             </list>
         </field>
     </record>
     <record id="view_received_form" model="ir.ui.view">
-        <field name="name">kisma.sri.import.document.form</field><field name="model">kisma.sri.import.document</field>
+        <field name="name">kisma.sri.import.document.form</field>
+        <field name="model">kisma.sri.import.document</field>
         <field name="arch" type="xml">
             <form create="0" edit="0" delete="0">
-                <header><button name="action_fetch" type="object" string="Recuperar XML" class="oe_highlight" invisible="state == 'done'"/><button name="action_find_bills" type="object" string="Buscar factura relacionada" invisible="kind not in ['01','04']"/><button name="action_match_portal" type="object" string="Vincular documento" invisible="state != 'done'"/><field name="state" widget="statusbar" statusbar_visible="pending,done,error"/></header>
-                <sheet><group><group><field name="company_id"/><field name="kind"/><field name="series"/><field name="key"/><field name="emitter"/><field name="recipient"/></group><group><field name="issue_date"/><field name="authorization_text"/><field name="source"/><field name="attempts"/><field name="last_attempt"/><field name="last_error"/></group></group>
-                <group string="Archivo original o recuperado"><field name="xml_filename" invisible="1"/><field name="xml_data" filename="xml_filename"/><field name="checksum"/><field name="ride_filename" invisible="1"/><field name="ride_data" filename="ride_filename"/><field name="ride_checksum"/><field name="ride_verified"/><field name="match_state"/><field name="move_id"/></group><div class="text-muted">La autorización histórica y la coincidencia estructural no prueban vigencia actual ni validación criptográfica de la firma.</div></sheet>
+                <header>
+                    <button name="action_fetch" type="object" string="Recuperar XML" class="oe_highlight" invisible="state == 'done'"/>
+                    <button name="action_find_bills" type="object" string="Buscar factura relacionada" invisible="kind not in ['01','04']"/>
+                    <button name="action_match_portal" type="object" string="Vincular documento" invisible="state != 'done'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="pending,done,error"/>
+                </header>
+                <sheet>
+                    <div class="kisma_sri_ui">
+                        <div class="ks-hero">
+                            <div class="ks-hero-icon">
+                                <i class="fa fa-file-text-o" aria-hidden="true"/>
+                            </div>
+                            <div class="ks-hero-copy">
+                                <h1>Comprobante electrónico</h1>
+                                <p>Datos del documento, archivos originales y vinculación contable.</p>
+                            </div>
+                            <span class="ks-pill">Kismasoft</span>
+                        </div>
+                        <div class="ks-panel">
+                            <div class="ks-heading">
+                                <i class="fa fa-id-card-o" aria-hidden="true"/>
+                                <h2>Identificación del comprobante</h2>
+                            </div>
+                            <group>
+                                <group>
+                                    <field name="kind" widget="badge" decoration-info="kind == '01'" decoration-success="kind == '03'" decoration-primary="kind == '04'" decoration-warning="kind == '05'" decoration-muted="kind == '07'"/>
+                                    <field name="series"/>
+                                    <field name="issue_date"/>
+                                    <field name="authorization_text"/>
+                                </group>
+                                <group>
+                                    <field name="company_id"/>
+                                    <field name="emitter"/>
+                                    <field name="recipient"/>
+                                    <field name="source"/>
+                                </group>
+                            </group>
+                            <div class="ks-field ks-break">
+                                <label for="key"/>
+                                <field name="key"/>
+                            </div>
+                        </div>
+                        <div class="ks-grid mb-3">
+                            <div class="ks-panel">
+                                <div class="ks-artifact">
+                                    <div class="ks-artifact-icon">
+                                        <i class="fa fa-file-code-o" aria-hidden="true"/>
+                                    </div>
+                                    <div>
+                                        <h2>XML autorizado</h2>
+                                        <p class="ks-help">Archivo electrónico original o recuperado</p>
+                                    </div>
+                                </div>
+                                <group class="mt-3">
+                                    <field name="xml_filename" invisible="1"/>
+                                    <field name="xml_data" filename="xml_filename" string="Archivo"/>
+                                    <field name="checksum"/>
+                                </group>
+                            </div>
+                            <div class="ks-panel">
+                                <div class="ks-artifact">
+                                    <div class="ks-artifact-icon ks-pdf">
+                                        <i class="fa fa-file-pdf-o" aria-hidden="true"/>
+                                    </div>
+                                    <div>
+                                        <h2>RIDE PDF</h2>
+                                        <p class="ks-help">Representación impresa del comprobante</p>
+                                    </div>
+                                </div>
+                                <group class="mt-3">
+                                    <field name="ride_filename" invisible="1"/>
+                                    <field name="ride_data" filename="ride_filename" string="Archivo"/>
+                                    <field name="ride_verified"/>
+                                    <field name="ride_checksum"/>
+                                </group>
+                            </div>
+                        </div>
+                        <div class="ks-panel">
+                            <div class="ks-heading">
+                                <i class="fa fa-link" aria-hidden="true"/>
+                                <h2>Vinculación contable</h2>
+                            </div>
+                            <group>
+                                <field name="match_state" widget="badge" decoration-success="match_state == 'linked'" decoration-warning="match_state == 'review'" decoration-muted="match_state == 'pending'"/>
+                                <field name="move_id"/>
+                            </group>
+                            <p class="ks-help">La vinculación específica de liquidaciones, notas de débito y retenciones requiere revisión según la localización instalada.</p>
+                        </div>
+                        <div class="ks-panel">
+                            <div class="ks-heading">
+                                <i class="fa fa-history" aria-hidden="true"/>
+                                <h2>Trazabilidad</h2>
+                            </div>
+                            <group>
+                                <field name="attempts"/>
+                                <field name="last_attempt"/>
+                                <field name="last_error"/>
+                            </group>
+                            <p class="ks-help">La autorización histórica y la coincidencia estructural no prueban vigencia actual ni validación criptográfica de la firma.</p>
+                        </div>
+                    </div>
+                </sheet>
             </form>
         </field>
     </record>
     <record id="view_received_search" model="ir.ui.view">
-        <field name="name">kisma.sri.import.document.search</field><field name="model">kisma.sri.import.document</field>
-        <field name="arch" type="xml"><search><field name="series"/><field name="key"/><field name="emitter"/><field name="kind"/><filter name="pending" string="Pendientes" domain="[('state','=','pending')]"/><filter name="archived" string="Archivados" domain="[('state','=','done')]"/><filter name="errors" string="Errores" domain="[('state','=','error')]"/><filter name="issue_date" string="Emisión" date="issue_date"/><group expand="0" string="Agrupar"><filter name="by_kind" string="Tipo" context="{'group_by':'kind'}"/><filter name="by_state" string="Estado" context="{'group_by':'state'}"/></group></search></field>
+        <field name="name">kisma.sri.import.document.search</field>
+        <field name="model">kisma.sri.import.document</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="series"/>
+                <field name="key"/>
+                <field name="emitter"/>
+                <field name="kind"/>
+                <filter name="pending" string="Pendientes" domain="[('state','=','pending')]"/>
+                <filter name="archived" string="Archivados" domain="[('state','=','done')]"/>
+                <filter name="errors" string="Errores" domain="[('state','=','error')]"/>
+                <separator/>
+                <filter name="issue_date" string="Emisión" date="issue_date"/>
+                <separator/>
+                <filter name="kind_invoice" string="Facturas" domain="[('kind','=','01')]"/>
+                <filter name="kind_liquidation" string="Liquidaciones" domain="[('kind','=','03')]"/>
+                <filter name="kind_credit" string="Notas de crédito" domain="[('kind','=','04')]"/>
+                <filter name="kind_debit" string="Notas de débito" domain="[('kind','=','05')]"/>
+                <filter name="kind_withholding" string="Retenciones" domain="[('kind','=','07')]"/>
+                <separator/>
+                <group expand="0" string="Agrupar">
+                    <filter name="by_kind" string="Tipo" context="{'group_by':'kind'}"/>
+                    <filter name="by_state" string="Estado" context="{'group_by':'state'}"/>
+                </group>
+            </search>
+        </field>
     </record>
-    <record id="action_received" model="ir.actions.act_window"><field name="name">Comprobantes recibidos SRI</field><field name="res_model">kisma.sri.import.document</field><field name="view_mode">list,form</field><field name="search_view_id" ref="view_received_search"/></record>
+    <record id="action_received" model="ir.actions.act_window">
+        <field name="name">Comprobantes recibidos SRI</field>
+        <field name="res_model">kisma.sri.import.document</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_received_search"/>
+    </record>
     <record id="view_intake" model="ir.ui.view">
-        <field name="name">kisma.sri.import.intake.form</field><field name="model">kisma.sri.import.intake</field>
-        <field name="arch" type="xml"><form string="Cargar comprobantes SRI"><group><field name="kind"/><field name="filename" invisible="1"/><field name="payload" filename="filename" required="not result"/><field name="allow_cedula"/><field name="result" invisible="not result"/></group><footer><button name="action_load" string="Procesar archivo" type="object" class="btn-primary" invisible="not payload"/><button name="action_open_archive" string="Abrir bandeja" type="object"/><button string="Cerrar" special="cancel"/></footer></form></field>
+        <field name="name">kisma.sri.import.intake.form</field>
+        <field name="model">kisma.sri.import.intake</field>
+        <field name="arch" type="xml">
+            <form string="Cargar comprobantes SRI">
+                <group>
+                    <field name="kind"/>
+                    <field name="filename" invisible="1"/>
+                    <field name="payload" filename="filename" required="not result"/>
+                    <field name="allow_cedula"/>
+                    <field name="result" invisible="not result"/>
+                </group>
+                <footer>
+                    <button name="action_load" string="Procesar archivo" type="object" class="btn-primary" invisible="not payload"/>
+                    <button name="action_open_archive" string="Abrir bandeja" type="object"/>
+                    <button string="Cerrar" special="cancel"/>
+                </footer>
+            </form>
+        </field>
     </record>
-    <record id="action_intake" model="ir.actions.act_window"><field name="name">Cargar TXT o XML SRI</field><field name="res_model">kisma.sri.import.intake</field><field name="view_mode">form</field><field name="target">new</field></record>
+    <record id="action_intake" model="ir.actions.act_window">
+        <field name="name">Cargar TXT o XML SRI</field>
+        <field name="res_model">kisma.sri.import.intake</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
     <menuitem id="menu_received" name="Comprobantes recibidos SRI" parent="account.menu_finance_payables" action="action_received" groups="account.group_account_manager" sequence="35"/>
     <menuitem id="menu_intake" name="Cargar TXT o XML SRI" parent="account.menu_finance_payables" action="action_intake" groups="account.group_account_manager" sequence="36"/>
 </odoo>
