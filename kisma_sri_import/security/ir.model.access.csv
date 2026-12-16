@@ -8,3 +8,5 @@ access_portal_job_manager,portal job manager,model_kisma_sri_portal_job,account.
 access_portal_plan_manager,portal plan manager,model_kisma_sri_portal_plan,account.group_account_manager,1,1,1,0
 access_portal_page_manager,portal page manager,model_kisma_sri_portal_page,account.group_account_manager,1,0,0,0
 access_portal_item_manager,portal item manager,model_kisma_sri_portal_item,account.group_account_manager,1,0,0,0
+access_bill_review_manager,sri bill review manager,model_kisma_sri_bill_review,account.group_account_manager,1,1,1,1
+access_bill_review_line_manager,sri bill review line manager,model_kisma_sri_bill_review_line,account.group_account_manager,1,1,1,1
