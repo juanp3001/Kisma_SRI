@@ -31,6 +31,7 @@
             <form create="0" edit="0" delete="0">
                 <header>
                     <button name="action_fetch" type="object" string="Recuperar XML" class="oe_highlight" invisible="state == 'done'"/>
+                    <button name="action_prepare_catalog" type="object" string="Preparar productos" icon="fa-cubes" class="btn-secondary" invisible="kind != '01' or state != 'done'"/>
                     <button name="action_review_bill" type="object" string="Revisar e importar factura" icon="fa-magic" class="oe_highlight" invisible="kind != '01' or state != 'done' or move_id"/>
                     <button name="action_find_bills" type="object" string="Buscar factura relacionada" invisible="kind not in ['01','04']"/>
                     <button name="action_match_portal" type="object" string="Vincular documento" invisible="state != 'done'"/>
