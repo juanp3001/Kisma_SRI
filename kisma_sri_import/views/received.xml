@@ -198,4 +198,10 @@
         <field name="view_mode">form</field>
         <field name="target">new</field>
     </record>
+    <record id="menu_received" model="ir.ui.menu">
+        <field name="active" eval="False"/>
+    </record>
+    <record id="menu_intake" model="ir.ui.menu">
+        <field name="active" eval="False"/>
+    </record>
 </odoo>
