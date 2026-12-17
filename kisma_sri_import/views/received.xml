@@ -198,6 +198,4 @@
         <field name="view_mode">form</field>
         <field name="target">new</field>
     </record>
-    <menuitem id="menu_received" name="Comprobantes recibidos SRI" parent="account.menu_finance_payables" action="action_received" groups="account.group_account_manager" sequence="35"/>
-    <menuitem id="menu_intake" name="Cargar TXT o XML SRI" parent="account.menu_finance_payables" action="action_intake" groups="account.group_account_manager" sequence="36"/>
 </odoo>
