@@ -315,4 +315,7 @@
         <field name="view_mode">list,form</field>
     </record>
     <menuitem id="menu_download_filter" name="Descargas SRI" parent="account.menu_finance_payables" action="action_download_filter" groups="account.group_account_manager" sequence="34"/>
+    <record id="menu_download_jobs" model="ir.ui.menu">
+        <field name="active" eval="False"/>
+    </record>
 </odoo>
