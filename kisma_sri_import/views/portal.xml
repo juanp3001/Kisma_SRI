@@ -258,6 +258,4 @@
         <field name="res_model">kisma.sri.portal.plan</field>
         <field name="view_mode">list,form</field>
     </record>
-    <menuitem id="menu_portal_jobs" name="Historial portal SRI" parent="account.menu_finance_payables" action="action_portal_jobs" groups="account.group_account_manager" sequence="38"/>
-    <menuitem id="menu_portal_plans" name="Programación portal SRI" parent="account.menu_finance_payables" action="action_portal_plans" groups="account.group_account_manager" sequence="39"/>
 </odoo>
