@@ -315,5 +315,4 @@
         <field name="view_mode">list,form</field>
     </record>
     <menuitem id="menu_download_filter" name="Descargas SRI" parent="account.menu_finance_payables" action="action_download_filter" groups="account.group_account_manager" sequence="34"/>
-    <menuitem id="menu_download_jobs" name="Historial de descargas SRI" parent="account.menu_finance_payables" action="action_download_jobs" groups="account.group_account_manager" sequence="37"/>
 </odoo>
